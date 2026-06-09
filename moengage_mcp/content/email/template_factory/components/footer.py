@@ -39,10 +39,15 @@ def _load_config() -> Dict[str, Any]:
     raw = os.getenv("MOENGAGE_FOOTER_CONFIG", "").strip()
     if not raw:
         return {}
-    if raw.startswith("{"):
-        return json.loads(raw)
-    with open(raw, encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        if raw.startswith("{"):
+            return json.loads(raw)
+        with open(raw, encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError) as e:
+        raise ValueError(
+            f"MOENGAGE_FOOTER_CONFIG is not valid (expected inline JSON or a JSON file path): {e}"
+        ) from e
 
 
 def _default_unsubscribe_url() -> str:
