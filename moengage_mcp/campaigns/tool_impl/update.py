@@ -1,0 +1,458 @@
+"""Update an existing campaign via PATCH (fields-only, no fetch-merge-PUT).
+
+Supports flat scalar params with dict overrides. All flat params are optional
+(PATCH semantics — only build a sub-object when at least one param is set).
+"""
+import uuid
+from typing import Optional, List
+
+from moengage_mcp.campaigns.tool_impl import _api
+from moengage_mcp.campaigns.tool_impl._builders import (
+    build_email_content, build_push_content,
+    build_email_basic_details, build_push_basic_details,
+    build_scheduling_details, build_connector, build_segmentation, build_utm,
+    build_error_response,
+    any_param_set, EMAIL_CONTENT_PARAMS, PUSH_CONTENT_PARAMS,
+    BASIC_DETAILS_PARAMS, SCHEDULING_PARAMS, UTM_PARAMS,
+    SEGMENTATION_PARAMS, CONNECTOR_PARAMS,
+)
+
+
+# ---------------------------------------------------------------------------
+# Enum & status restriction constants
+# ---------------------------------------------------------------------------
+
+_VALID_CHANNELS = {"PUSH", "EMAIL"}
+
+_BLOCKED_STATES = {"STOPPED", "ARCHIVED"}
+
+# Fields that cannot be updated for ACTIVE campaigns
+_ACTIVE_BLOCKED_FIELDS = {
+    "trigger_condition",
+    "segmentation_details",
+    "conversion_goal_details",
+}
+
+# scheduling_details sub-fields that cannot be updated for ACTIVE campaigns
+_ACTIVE_BLOCKED_SCHEDULING_FIELDS = {"delivery_type", "start_time"}
+
+# scheduling_details sub-fields that cannot be updated for SCHEDULED campaigns
+_SCHEDULED_BLOCKED_SCHEDULING_FIELDS = {"delivery_type"}
+
+
+# ---------------------------------------------------------------------------
+# Validation helper
+# ---------------------------------------------------------------------------
+
+def _validate_update_restrictions(
+    campaign_status: Optional[str],
+    campaign_delivery_type_upper: str,
+    payload: dict,
+) -> Optional[str]:
+    """Return error string if the update should be rejected; None if allowed."""
+    if not campaign_status:
+        return None
+
+    status_upper = campaign_status.upper()
+
+    if status_upper in _BLOCKED_STATES:
+        return (
+            f"Cannot update campaign in {campaign_status} state. "
+            "Campaigns in STOPPED or ARCHIVED state cannot be modified."
+        )
+
+    if status_upper == "ACTIVE":
+        for blocked in _ACTIVE_BLOCKED_FIELDS:
+            if blocked in payload:
+                return (
+                    f"Cannot update '{blocked}' for ACTIVE campaigns. "
+                    "Active campaigns cannot have their segmentation, "
+                    "trigger condition, or conversion goals changed."
+                )
+        sched = payload.get("scheduling_details")
+        if isinstance(sched, dict):
+            for blocked in _ACTIVE_BLOCKED_SCHEDULING_FIELDS:
+                if blocked in sched:
+                    return (
+                        f"Cannot update 'scheduling_details.{blocked}' for ACTIVE campaigns. "
+                        "Active campaigns cannot have their scheduling type or start time changed."
+                    )
+
+    if status_upper == "SCHEDULED":
+        sched = payload.get("scheduling_details")
+        if isinstance(sched, dict):
+            for blocked in _SCHEDULED_BLOCKED_SCHEDULING_FIELDS:
+                if blocked in sched:
+                    return (
+                        f"Cannot update 'scheduling_details.{blocked}' for SCHEDULED campaigns. "
+                        "Scheduled campaigns cannot have their scheduling type changed."
+                    )
+
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Main function
+# ---------------------------------------------------------------------------
+
+def update_campaign(
+    campaign_id: str,
+    updated_by: str,
+    channel: str,
+    campaign_status: Optional[str] = None,
+    campaign_delivery_type: Optional[str] = None,
+    # --- Flat content params (EMAIL) ---
+    subject: Optional[str] = None,
+    sender_name: Optional[str] = None,
+    from_address: Optional[str] = None,
+    reply_to_address: Optional[str] = None,
+    html_content: Optional[str] = None,
+    template_id: Optional[str] = None,
+    preview_text: Optional[str] = None,
+    cc_ids: Optional[List[str]] = None,
+    bcc_ids: Optional[List[str]] = None,
+    custom_template_version: Optional[int] = None,
+    attachments: Optional[List[dict]] = None,
+    # --- Flat content params (PUSH) ---
+    platforms: Optional[List[str]] = None,
+    push_title: Optional[str] = None,
+    push_message: Optional[str] = None,
+    android_notification_channel: Optional[str] = None,
+    android_default_click_action: Optional[str] = None,
+    android_default_click_action_value: Optional[str] = None,
+    android_image_url: Optional[str] = None,
+    android_input_gif_url: Optional[str] = None,
+    android_key_value_pairs: Optional[List[dict]] = None,
+    android_buttons: Optional[List[dict]] = None,
+    android_advanced: Optional[dict] = None,
+    android_push_content_override: Optional[dict] = None,
+    android_summary: Optional[str] = None,
+    android_push_amp_plus_enabled: Optional[bool] = None,
+    android_template_type: Optional[str] = None,
+    android_custom_template_id: Optional[str] = None,
+    android_custom_template_version: Optional[int] = None,
+    android_timer: Optional[dict] = None,
+    android_template_backup: Optional[dict] = None,
+    android_carousel_content: Optional[dict] = None,
+    android_background_color_code: Optional[str] = None,
+    android_app_name_color_code: Optional[str] = None,
+    android_notification_control_color: Optional[str] = None,
+    android_include_app_name_and_time: Optional[bool] = None,
+    android_include_title_and_message: Optional[bool] = None,
+    android_apply_background_color_in_text_editor: Optional[bool] = None,
+    android_image_scaling: Optional[str] = None,
+    android_banner_image_url: Optional[str] = None,
+    android_collapsed_push_notification: Optional[str] = None,
+    ios_title: Optional[str] = None,
+    ios_message: Optional[str] = None,
+    ios_default_click_action: Optional[str] = None,
+    ios_default_click_action_value: Optional[str] = None,
+    ios_subtitle: Optional[str] = None,
+    ios_allow_bg_refresh: Optional[bool] = None,
+    ios_rich_media_type: Optional[str] = None,
+    ios_rich_media_value: Optional[str] = None,
+    ios_image_url: Optional[str] = None,
+    ios_input_gif_url: Optional[str] = None,
+    ios_key_value_pairs: Optional[List[dict]] = None,
+    ios_background_color_code: Optional[str] = None,
+    ios_apply_background_color_in_text_editor: Optional[bool] = None,
+    ios_template_type: Optional[str] = None,
+    ios_custom_template_id: Optional[str] = None,
+    ios_custom_template_version: Optional[int] = None,
+    ios_template_backup: Optional[dict] = None,
+    ios_carousel_content: Optional[dict] = None,
+    ios_send_to_all_eligible_device: Optional[bool] = None,
+    ios_exclude_provisional: Optional[bool] = None,
+    ios_send_to_only_provisional: Optional[bool] = None,
+    ios_buttons: Optional[List[dict]] = None,
+    ios_advanced: Optional[dict] = None,
+    ios_push_content_override: Optional[dict] = None,
+    web_redirect_url: Optional[str] = None,
+    web_image_url: Optional[str] = None,
+    web_auto_dismiss_notification: Optional[bool] = None,
+    web_buttons: Optional[List[dict]] = None,
+    web_advanced: Optional[dict] = None,
+    web_icon_image_type: Optional[str] = None,
+    web_icon_url: Optional[str] = None,
+    web_push_content_override: Optional[dict] = None,
+    # --- Basic details flat params ---
+    campaign_name: Optional[str] = None,
+    content_type: Optional[str] = None,
+    subscription_category: Optional[str] = None,
+    tags: Optional[List[str]] = None,
+    team: Optional[str] = None,
+    business_event: Optional[str] = None,
+    send_to_triggered_platform_only: Optional[bool] = None,
+    broadcast_live_activity_id: Optional[str] = None,
+    geofences: Optional[dict] = None,
+    # --- Scheduling flat params ---
+    scheduling_delivery_type: Optional[str] = None,
+    start_time: Optional[str] = None,
+    end_time: Optional[str] = None,
+    periodic_details: Optional[dict] = None,
+    bts_details: Optional[dict] = None,
+    user_timezone_details: Optional[dict] = None,
+    # --- Connector flat params ---
+    connector_type: Optional[str] = None,
+    connector_name: Optional[str] = None,
+    # --- Segmentation shortcuts ---
+    is_all_user_campaign: Optional[bool] = None,
+    custom_segment_id: Optional[str] = None,
+    # --- UTM flat params ---
+    utm_source: Optional[str] = None,
+    utm_medium: Optional[str] = None,
+    utm_campaign: Optional[str] = None,
+    utm_term: Optional[str] = None,
+    utm_content: Optional[str] = None,
+    utm_custom: Optional[str] = None,
+    # --- Dict overrides (Tier 2) ---
+    basic_details: Optional[dict] = None,
+    campaign_content: Optional[dict] = None,
+    scheduling_details: Optional[dict] = None,
+    segmentation_details: Optional[dict] = None,
+    connector: Optional[dict] = None,
+    trigger_condition: Optional[dict] = None,
+    delivery_controls: Optional[dict] = None,
+    conversion_goal_details: Optional[dict] = None,
+    control_group_details: Optional[dict] = None,
+    utm_params: Optional[dict] = None,
+    advanced: Optional[dict] = None,
+    locales: Optional[List[str]] = None,
+    variation_details: Optional[dict] = None,
+) -> dict:
+    """Update an existing campaign. PATCH semantics — only provided fields are sent."""
+    # Validate updated_by email
+    if not updated_by or "@" not in updated_by:
+        return {"success": False, "error": "updated_by must be a valid email address"}
+
+    # Validate channel enum
+    channel_upper = channel.strip().upper()
+    if channel_upper not in _VALID_CHANNELS:
+        return {"success": False, "error": f"Invalid channel: '{channel}'. Valid: {', '.join(sorted(_VALID_CHANNELS))}"}
+
+    # Collect all local vars for param-set detection
+    _locals = locals()
+
+    # Build base payload
+    payload = {
+        "request_id": str(uuid.uuid4()),
+        "updated_by": updated_by,
+        "channel": channel_upper,
+    }
+
+    # --- campaign_content (PATCH: only if content params or override provided) ---
+    _content_changed = False
+    if campaign_content is not None:
+        payload["campaign_content"] = campaign_content
+        _content_changed = True
+    elif channel_upper == "EMAIL" and any_param_set(_locals, EMAIL_CONTENT_PARAMS):
+        # For PATCH, we need campaign_name for sender_name fallback
+        _name = campaign_name or "Campaign"
+        payload["campaign_content"] = build_email_content(
+            campaign_name=_name, subject=subject, sender_name=sender_name,
+            from_address=from_address, reply_to_address=reply_to_address,
+            html_content=html_content, template_id=template_id,
+            preview_text=preview_text, cc_ids=cc_ids, bcc_ids=bcc_ids,
+            custom_template_version=custom_template_version, attachments=attachments,
+        )
+        _content_changed = True
+    elif channel_upper == "PUSH" and any_param_set(_locals, PUSH_CONTENT_PARAMS):
+        if not platforms:
+            return {"success": False, "error": "PUSH content update requires platforms list"}
+        if not push_title or not push_message:
+            return {"success": False, "error": "PUSH content update requires push_title and push_message"}
+        platforms_upper = [p.strip().upper() for p in platforms]
+        _push_content, _platform_specific_details = build_push_content(
+            platforms_upper=platforms_upper, push_title=push_title, push_message=push_message,
+            android_notification_channel=android_notification_channel,
+            android_default_click_action=android_default_click_action,
+            android_default_click_action_value=android_default_click_action_value,
+            android_image_url=android_image_url, android_input_gif_url=android_input_gif_url,
+            android_key_value_pairs=android_key_value_pairs, android_buttons=android_buttons,
+            android_advanced=android_advanced,
+            android_push_content_override=android_push_content_override,
+            android_summary=android_summary,
+            android_push_amp_plus_enabled=android_push_amp_plus_enabled,
+            android_template_type=android_template_type,
+            android_custom_template_id=android_custom_template_id,
+            android_custom_template_version=android_custom_template_version,
+            android_timer=android_timer, android_template_backup=android_template_backup,
+            android_carousel_content=android_carousel_content,
+            android_background_color_code=android_background_color_code,
+            android_app_name_color_code=android_app_name_color_code,
+            android_notification_control_color=android_notification_control_color,
+            android_include_app_name_and_time=android_include_app_name_and_time,
+            android_include_title_and_message=android_include_title_and_message,
+            android_apply_background_color_in_text_editor=android_apply_background_color_in_text_editor,
+            android_image_scaling=android_image_scaling,
+            android_banner_image_url=android_banner_image_url,
+            android_collapsed_push_notification=android_collapsed_push_notification,
+            ios_title=ios_title, ios_message=ios_message,
+            ios_default_click_action=ios_default_click_action,
+            ios_default_click_action_value=ios_default_click_action_value,
+            ios_push_content_override=ios_push_content_override,
+            ios_subtitle=ios_subtitle, ios_allow_bg_refresh=ios_allow_bg_refresh,
+            ios_rich_media_type=ios_rich_media_type, ios_rich_media_value=ios_rich_media_value,
+            ios_image_url=ios_image_url, ios_input_gif_url=ios_input_gif_url,
+            ios_key_value_pairs=ios_key_value_pairs,
+            ios_background_color_code=ios_background_color_code,
+            ios_apply_background_color_in_text_editor=ios_apply_background_color_in_text_editor,
+            ios_template_type=ios_template_type,
+            ios_custom_template_id=ios_custom_template_id,
+            ios_custom_template_version=ios_custom_template_version,
+            ios_template_backup=ios_template_backup,
+            ios_carousel_content=ios_carousel_content, ios_buttons=ios_buttons,
+            ios_advanced=ios_advanced,
+            ios_send_to_all_eligible_device=ios_send_to_all_eligible_device,
+            ios_exclude_provisional=ios_exclude_provisional,
+            ios_send_to_only_provisional=ios_send_to_only_provisional,
+            web_redirect_url=web_redirect_url, web_image_url=web_image_url,
+            web_auto_dismiss_notification=web_auto_dismiss_notification,
+            web_buttons=web_buttons, web_advanced=web_advanced,
+            web_icon_image_type=web_icon_image_type, web_icon_url=web_icon_url,
+            web_push_content_override=web_push_content_override,
+        )
+        payload["campaign_content"] = _push_content
+        _content_changed = True
+        # Also update basic_details with platform_specific_details if push content changed
+        if basic_details is None and not any_param_set(_locals, BASIC_DETAILS_PARAMS - {"campaign_name"}):
+            # Need to send platform_specific_details via basic_details
+            _basic_for_push = {"platforms": platforms_upper, "platform_specific_details": _platform_specific_details}
+            if campaign_name is not None:
+                _basic_for_push["name"] = campaign_name
+            payload["basic_details"] = _basic_for_push
+
+    # --- basic_details (PATCH: only if basic params or override provided) ---
+    if basic_details is not None:
+        _basic = dict(basic_details)
+        if campaign_name is not None:
+            _basic.setdefault("name", campaign_name)
+        if tags is not None:
+            _basic.setdefault("tags", tags)
+        if team is not None:
+            _basic.setdefault("team", team)
+        if business_event is not None:
+            _basic.setdefault("business_event", business_event)
+        payload["basic_details"] = _basic
+    elif any_param_set(_locals, BASIC_DETAILS_PARAMS) and "basic_details" not in payload:
+        _basic = {}
+        if campaign_name is not None:
+            _basic["name"] = campaign_name
+        if content_type is not None:
+            _basic["content_type"] = content_type
+        if subscription_category is not None:
+            _basic["subscription_category"] = subscription_category
+        if tags is not None:
+            _basic["tags"] = tags
+        if team is not None:
+            _basic["team"] = team
+        if business_event is not None:
+            _basic["business_event"] = business_event
+        if send_to_triggered_platform_only is not None:
+            _basic["send_to_triggered_platform_only"] = send_to_triggered_platform_only
+        if broadcast_live_activity_id is not None:
+            _basic["broadcast_live_activity_id"] = broadcast_live_activity_id
+        if geofences is not None:
+            _basic["geofences"] = geofences
+        if _basic:
+            payload["basic_details"] = _basic
+
+    # --- scheduling_details (PATCH: only if scheduling params or override provided) ---
+    if scheduling_details is not None:
+        _sched = dict(scheduling_details)
+        if scheduling_delivery_type is not None:
+            _sched.setdefault("delivery_type", scheduling_delivery_type)
+        if start_time is not None:
+            _sched.setdefault("start_time", start_time)
+        if end_time is not None:
+            _sched.setdefault("expiry_time", end_time)
+        payload["scheduling_details"] = _sched
+    elif any_param_set(_locals, SCHEDULING_PARAMS):
+        _sched, _sched_err = build_scheduling_details(
+            scheduling_delivery_type=scheduling_delivery_type,
+            start_time=start_time, end_time=end_time,
+            periodic_details=periodic_details, bts_details=bts_details,
+            user_timezone_details=user_timezone_details,
+        )
+        if _sched_err:
+            return {"success": False, "error": _sched_err}
+        if _sched:
+            payload["scheduling_details"] = _sched
+
+    # --- segmentation_details ---
+    if segmentation_details is not None:
+        payload["segmentation_details"] = segmentation_details
+    elif any_param_set(_locals, SEGMENTATION_PARAMS):
+        payload["segmentation_details"] = build_segmentation(
+            is_all_user_campaign=is_all_user_campaign,
+            custom_segment_id=custom_segment_id,
+        )
+
+    # --- connector ---
+    if connector is not None:
+        payload["connector"] = connector
+    elif any_param_set(_locals, CONNECTOR_PARAMS):
+        payload["connector"] = build_connector(
+            connector_type=connector_type, connector_name=connector_name,
+        )
+
+    # --- UTM ---
+    if utm_params is not None:
+        payload["utm_params"] = utm_params
+    elif any_param_set(_locals, UTM_PARAMS):
+        _utm, _utm_err = build_utm(
+            utm_source=utm_source, utm_medium=utm_medium,
+            utm_campaign=utm_campaign, utm_term=utm_term,
+            utm_content=utm_content, utm_custom=utm_custom,
+        )
+        if _utm_err:
+            return {"success": False, "error": _utm_err}
+        if _utm:
+            payload["utm_params"] = _utm
+
+    # --- Direct dict passthrough params ---
+    if trigger_condition is not None:
+        payload["trigger_condition"] = trigger_condition
+    if delivery_controls is not None:
+        payload["delivery_controls"] = delivery_controls
+    if conversion_goal_details is not None:
+        payload["conversion_goal_details"] = conversion_goal_details
+    if control_group_details is not None:
+        payload["control_group_details"] = control_group_details
+    if advanced is not None and channel_upper == "PUSH":
+        payload["advanced"] = advanced
+    if locales is not None:
+        if "campaign_content" not in payload:
+            payload["campaign_content"] = {}
+        payload["campaign_content"]["locales"] = locales
+    if variation_details is not None:
+        if "campaign_content" not in payload:
+            payload["campaign_content"] = {}
+        payload["campaign_content"]["variation_details"] = variation_details
+
+    # --- Pre-call status restriction validation ---
+    delivery_upper = (campaign_delivery_type or "").upper()
+    error = _validate_update_restrictions(campaign_status, delivery_upper, payload)
+    if error:
+        return {"success": False, "error": error, "campaign_id": campaign_id}
+
+    # --- API call ---
+    result = _api.update(campaign_id, payload)
+    if not result["success"]:
+        return build_error_response(result)
+
+    # --- Success response ---
+    response = {
+        "success": True,
+        "campaign_id": campaign_id,
+        "dashboard_url": f"{_api.dashboard_base_url}/campaigns/{campaign_id}",
+    }
+
+    # EVENT_TRIGGERED content changes take up to 30 minutes to propagate
+    if delivery_upper == "EVENT_TRIGGERED" and _content_changed:
+        response["cache_warning"] = (
+            "Content changes for EVENT_TRIGGERED campaigns may take up to "
+            "30 minutes to take effect due to MoEngage caching."
+        )
+
+    return response

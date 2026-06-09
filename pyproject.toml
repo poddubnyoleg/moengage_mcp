@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moengage-mcp"
+version = "0.1.0"
+description = "Model Context Protocol (MCP) server for the MoEngage marketing platform — campaign and email-template tools"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "fastmcp>=2.0.0",
+    "requests>=2.31.0",
+    "beautifulsoup4>=4.12.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/poddubnyoleg/moengage_mcp"
+Repository = "https://github.com/poddubnyoleg/moengage_mcp"
+Issues = "https://github.com/poddubnyoleg/moengage_mcp/issues"
+
+[project.scripts]
+moengage-mcp = "moengage_mcp.server:main"

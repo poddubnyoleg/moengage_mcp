@@ -1,0 +1,1466 @@
+"""MCP tool registrations for the MoEngage Campaigns domain.
+
+All implementations live in tool_impl/. This module contains only the
+register() function with thin @mcp.tool() wrappers.
+
+Phase 2-4 populate this module with campaign tool registrations.
+Phase 5 uncomments the registration call in server.py.
+"""
+
+from typing import Optional, List
+
+
+def register(mcp) -> None:
+    """Register all campaign tools with the MCP server."""
+
+    @mcp.tool()
+    def create_campaign(
+        channel: str,
+        campaign_delivery_type: str,
+        created_by: str,
+        campaign_name: str = "",
+        # --- EMAIL CONTENT ---
+        subject: Optional[str] = None,
+        sender_name: Optional[str] = None,
+        from_address: Optional[str] = None,
+        reply_to_address: Optional[str] = None,
+        html_content: Optional[str] = None,
+        template_id: Optional[str] = None,
+        preview_text: Optional[str] = None,
+        cc_ids: Optional[List[str]] = None,
+        bcc_ids: Optional[List[str]] = None,
+        custom_template_version: Optional[int] = None,
+        attachments: Optional[List[dict]] = None,
+        # --- PUSH CONTENT ---
+        platforms: Optional[List[str]] = None,
+        push_title: Optional[str] = None,
+        push_message: Optional[str] = None,
+        android_notification_channel: Optional[str] = None,
+        android_default_click_action: Optional[str] = None,
+        android_default_click_action_value: Optional[str] = None,
+        android_image_url: Optional[str] = None,
+        android_input_gif_url: Optional[str] = None,
+        android_key_value_pairs: Optional[List[dict]] = None,
+        android_buttons: Optional[List[dict]] = None,
+        android_advanced: Optional[dict] = None,
+        android_push_content_override: Optional[dict] = None,
+        android_summary: Optional[str] = None,
+        android_push_amp_plus_enabled: Optional[bool] = None,
+        android_template_type: Optional[str] = None,
+        android_custom_template_id: Optional[str] = None,
+        android_custom_template_version: Optional[int] = None,
+        android_timer: Optional[dict] = None,
+        android_template_backup: Optional[dict] = None,
+        android_carousel_content: Optional[dict] = None,
+        android_background_color_code: Optional[str] = None,
+        android_app_name_color_code: Optional[str] = None,
+        android_notification_control_color: Optional[str] = None,
+        android_include_app_name_and_time: Optional[bool] = None,
+        android_include_title_and_message: Optional[bool] = None,
+        android_apply_background_color_in_text_editor: Optional[bool] = None,
+        android_image_scaling: Optional[str] = None,
+        android_banner_image_url: Optional[str] = None,
+        android_collapsed_push_notification: Optional[str] = None,
+        ios_title: Optional[str] = None,
+        ios_message: Optional[str] = None,
+        ios_default_click_action: Optional[str] = None,
+        ios_default_click_action_value: Optional[str] = None,
+        ios_subtitle: Optional[str] = None,
+        ios_allow_bg_refresh: Optional[bool] = None,
+        ios_rich_media_type: Optional[str] = None,
+        ios_rich_media_value: Optional[str] = None,
+        ios_image_url: Optional[str] = None,
+        ios_input_gif_url: Optional[str] = None,
+        ios_key_value_pairs: Optional[List[dict]] = None,
+        ios_background_color_code: Optional[str] = None,
+        ios_apply_background_color_in_text_editor: Optional[bool] = None,
+        ios_template_type: Optional[str] = None,
+        ios_custom_template_id: Optional[str] = None,
+        ios_custom_template_version: Optional[int] = None,
+        ios_template_backup: Optional[dict] = None,
+        ios_carousel_content: Optional[dict] = None,
+        ios_send_to_all_eligible_device: Optional[bool] = None,
+        ios_exclude_provisional: Optional[bool] = None,
+        ios_send_to_only_provisional: Optional[bool] = None,
+        ios_buttons: Optional[List[dict]] = None,
+        ios_advanced: Optional[dict] = None,
+        ios_push_content_override: Optional[dict] = None,
+        web_redirect_url: Optional[str] = None,
+        web_image_url: Optional[str] = None,
+        web_auto_dismiss_notification: Optional[bool] = None,
+        web_buttons: Optional[List[dict]] = None,
+        web_advanced: Optional[dict] = None,
+        web_icon_image_type: Optional[str] = None,
+        web_icon_url: Optional[str] = None,
+        web_push_content_override: Optional[dict] = None,
+        # --- BASIC DETAILS ---
+        content_type: Optional[str] = None,
+        subscription_category: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        team: Optional[str] = None,
+        business_event: Optional[str] = None,
+        send_to_triggered_platform_only: Optional[bool] = None,
+        broadcast_live_activity_id: Optional[str] = None,
+        geofences: Optional[dict] = None,
+        # --- SCHEDULING ---
+        scheduling_delivery_type: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        periodic_details: Optional[dict] = None,
+        bts_details: Optional[dict] = None,
+        user_timezone_details: Optional[dict] = None,
+        # --- CONNECTOR ---
+        connector_type: Optional[str] = None,
+        connector_name: Optional[str] = None,
+        # --- SEGMENTATION SHORTCUTS ---
+        is_all_user_campaign: Optional[bool] = None,
+        custom_segment_id: Optional[str] = None,
+        # --- UTM ---
+        utm_source: Optional[str] = None,
+        utm_medium: Optional[str] = None,
+        utm_campaign: Optional[str] = None,
+        utm_term: Optional[str] = None,
+        utm_content: Optional[str] = None,
+        utm_custom: Optional[str] = None,
+        # --- DICT OVERRIDES ---
+        basic_details: Optional[dict] = None,
+        campaign_content: Optional[dict] = None,
+        scheduling_details: Optional[dict] = None,
+        segmentation_details: Optional[dict] = None,
+        connector: Optional[dict] = None,
+        trigger_condition: Optional[dict] = None,
+        delivery_controls: Optional[dict] = None,
+        conversion_goal_details: Optional[dict] = None,
+        control_group_details: Optional[dict] = None,
+        utm_params: Optional[dict] = None,
+        advanced: Optional[dict] = None,
+        campaign_audience_limit: Optional[dict] = None,
+        locales: Optional[List[str]] = None,
+        variation_details: Optional[dict] = None,
+    ) -> dict:
+        """Create an Email or Push campaign in MoEngage.
+
+        Uses flat scalar params by default. Dict overrides replace auto-built sub-objects.
+
+        --- REQUIRED ---
+        channel: EMAIL or PUSH.
+        campaign_delivery_type: ONE_TIME, PERIODIC, EVENT_TRIGGERED,
+          BUSINESS_EVENT_TRIGGERED, DEVICE_TRIGGERED (Push only),
+          LOCATION_TRIGGERED (Push only), BROADCAST_LIVE_ACTIVITY (Push only).
+        created_by: Creator email address (must contain @).
+        campaign_name: Campaign display name.
+
+        --- EMAIL CONTENT (required for EMAIL unless campaign_content override) ---
+        subject: Email subject line (required unless template_id provided).
+        sender_name: Display name for sender (defaults to campaign_name).
+        from_address: Sending email address (required).
+        reply_to_address: Reply-to address (defaults to from_address).
+        html_content: Raw HTML body (mutually exclusive with template_id).
+        template_id: Saved template ID (mutually exclusive with html_content).
+        preview_text: Email preheader text shown in inbox previews.
+        cc_ids: CC email addresses list.
+        bcc_ids: BCC email addresses list.
+        custom_template_version: Template version number override.
+        attachments: List of attachment dicts.
+
+        --- PUSH CONTENT (required for PUSH unless campaign_content override) ---
+        platforms: Target platforms list — ANDROID, IOS, WEB (required).
+        push_title: Notification title (required).
+        push_message: Notification body (required).
+        android_notification_channel: Android channel ID (default: "default").
+        android_default_click_action: Click action type (default: "DEEPLINKING").
+        android_default_click_action_value: Deep link URL for DEEPLINKING.
+        android_image_url: Android notification image URL.
+        android_input_gif_url: Android notification GIF URL.
+        android_key_value_pairs: Custom key-value pairs for Android.
+        android_buttons: Android push action buttons list.
+        android_advanced: Android advanced options dict.
+        android_push_content_override: Replaces auto-built Android content block entirely.
+        android_summary: Android notification summary text.
+        android_push_amp_plus_enabled: Enable Push Amplification Plus (default: False).
+        android_template_type: BASIC, STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL,
+          IMAGE_BANNER_WITH_TEXT, TIMER, TIMER_WITH_PROGRESS_BAR, or Custom (default: "BASIC").
+        android_custom_template_id: Custom template ID (with Custom template_type).
+        android_custom_template_version: Custom template version.
+        android_timer: Timer config dict for countdown notifications.
+        android_template_backup: Fallback template dict for custom templates.
+        android_carousel_content: Carousel content dict.
+        android_background_color_code: Hex color for notification background.
+        android_app_name_color_code: Hex color for app name text.
+        android_notification_control_color: LIGHT or DARK control color.
+        android_include_app_name_and_time: Show app name and time.
+        android_include_title_and_message: Show title and message.
+        android_apply_background_color_in_text_editor: Apply bg color in text editor.
+        android_image_scaling: FIT_INSIDE_IMAGE_CONTAINER or FILL_IMAGE_CONTAINER.
+        android_banner_image_url: Banner image URL (IMAGE_BANNER_WITH_TEXT).
+        android_collapsed_push_notification: Collapsed push style.
+        ios_title: iOS title (falls back to push_title).
+        ios_message: iOS message body (falls back to push_message).
+        ios_default_click_action: iOS click action type.
+        ios_default_click_action_value: iOS click action URL/value.
+        ios_subtitle: iOS notification subtitle.
+        ios_allow_bg_refresh: Allow background refresh for iOS push.
+        ios_rich_media_type: IMAGE, VIDEO, AUDIO, or GIF.
+        ios_rich_media_value: Rich media URL value.
+        ios_image_url: iOS notification image URL.
+        ios_input_gif_url: iOS notification GIF URL.
+        ios_key_value_pairs: Custom key-value pairs for iOS.
+        ios_background_color_code: Hex color for notification background.
+        ios_apply_background_color_in_text_editor: Apply bg color in text editor.
+        ios_template_type: BASIC, STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, or Custom.
+        ios_custom_template_id: Custom template ID.
+        ios_custom_template_version: Custom template version.
+        ios_template_backup: Fallback template dict.
+        ios_carousel_content: Carousel content dict.
+        ios_send_to_all_eligible_device: Send to all eligible iOS devices (default True).
+        ios_exclude_provisional: Exclude provisional push devices.
+        ios_send_to_only_provisional: Send only to provisional push devices.
+        ios_buttons: iOS push action buttons list.
+        ios_advanced: iOS advanced options dict.
+        ios_push_content_override: Replaces auto-built iOS content block entirely.
+        web_redirect_url: Web push redirect URL (required for WEB platform).
+        web_image_url: Web push notification image URL.
+        web_auto_dismiss_notification: Auto-dismiss web notification.
+        web_buttons: Web push action buttons list.
+        web_advanced: Web advanced options dict.
+        web_icon_image_type: DEFAULT or ICON_URL.
+        web_icon_url: Custom icon URL for web push.
+        web_push_content_override: Replaces auto-built Web content block entirely.
+
+        --- BASIC DETAILS ---
+        content_type: PROMOTIONAL or TRANSACTIONAL (EMAIL only, default: PROMOTIONAL).
+        subscription_category: Subscription list category (EMAIL PROMOTIONAL only).
+        tags: Campaign tags list.
+        team: Team name.
+        business_event: Business event name.
+        send_to_triggered_platform_only: Send only to triggering platform (PUSH only).
+        broadcast_live_activity_id: Live Activity broadcast ID (PUSH iOS only).
+        geofences: Geofence config dict (PUSH LOCATION_TRIGGERED only).
+
+        --- SCHEDULING ---
+        scheduling_delivery_type: AT_FIXED_TIME, ASAP, SEND_IN_BTS, or SEND_IN_USER_TIMEZONE.
+        start_time: ISO 8601 start datetime.
+        end_time: ISO 8601 expiry datetime.
+        periodic_details: Periodic scheduling config dict (PERIODIC campaigns).
+        bts_details: Best-time-to-send config dict (SEND_IN_BTS).
+        user_timezone_details: User timezone config dict (SEND_IN_USER_TIMEZONE).
+
+        --- CONNECTOR (EMAIL only, defaults to AMAZON_SES/default) ---
+        connector_type: Email service provider (default: "AMAZON_SES").
+        connector_name: Connector config name (default: "default").
+
+        --- SEGMENTATION SHORTCUTS (defaults to all users) ---
+        is_all_user_campaign: Target all users (default: True).
+        custom_segment_id: Target a specific segment (sets is_all_user_campaign=False).
+
+        --- UTM ---
+        utm_source: UTM source parameter.
+        utm_medium: UTM medium parameter.
+        utm_campaign: UTM campaign parameter.
+        utm_term: UTM term parameter.
+        utm_content: UTM content parameter.
+        utm_custom: UTM custom parameter.
+
+        --- DICT OVERRIDES (replace auto-built sub-objects when provided) ---
+        basic_details: Full basic_details dict. Flat scalars merged as defaults.
+        campaign_content: Full campaign_content dict. Replaces all content flat params.
+        scheduling_details: Full scheduling_details dict. Flat scheduling scalars merged.
+        segmentation_details: Full segmentation_details dict.
+        connector: Full connector dict.
+        trigger_condition: Trigger config (required for EVENT_TRIGGERED).
+        delivery_controls: Delivery controls dict.
+        conversion_goal_details: Conversion goal config dict.
+        control_group_details: Control group config dict.
+        utm_params: Full UTM params dict. Replaces utm_* flat params.
+        advanced: Advanced push options dict (PUSH only).
+        campaign_audience_limit: Audience limit config (EMAIL only).
+        locales: Locale configuration for A/B testing.
+        variation_details: Variation metadata for A/B testing.
+
+        Rate limit: 5 campaigns/min, 25/hr, 100/day.
+
+        Returns: {success: true, campaign_id, dashboard_url} on success.
+                 {success: false, error} on validation error.
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.create import create_campaign as _impl
+
+        return _impl(
+            channel=channel,
+            campaign_delivery_type=campaign_delivery_type,
+            created_by=created_by,
+            campaign_name=campaign_name,
+            subject=subject,
+            sender_name=sender_name,
+            from_address=from_address,
+            reply_to_address=reply_to_address,
+            html_content=html_content,
+            template_id=template_id,
+            preview_text=preview_text,
+            cc_ids=cc_ids,
+            bcc_ids=bcc_ids,
+            custom_template_version=custom_template_version,
+            attachments=attachments,
+            platforms=platforms,
+            push_title=push_title,
+            push_message=push_message,
+            android_notification_channel=android_notification_channel,
+            android_default_click_action=android_default_click_action,
+            android_default_click_action_value=android_default_click_action_value,
+            android_image_url=android_image_url,
+            android_input_gif_url=android_input_gif_url,
+            android_key_value_pairs=android_key_value_pairs,
+            android_buttons=android_buttons,
+            android_advanced=android_advanced,
+            android_push_content_override=android_push_content_override,
+            android_summary=android_summary,
+            android_push_amp_plus_enabled=android_push_amp_plus_enabled,
+            android_template_type=android_template_type,
+            android_custom_template_id=android_custom_template_id,
+            android_custom_template_version=android_custom_template_version,
+            android_timer=android_timer,
+            android_template_backup=android_template_backup,
+            android_carousel_content=android_carousel_content,
+            android_background_color_code=android_background_color_code,
+            android_app_name_color_code=android_app_name_color_code,
+            android_notification_control_color=android_notification_control_color,
+            android_include_app_name_and_time=android_include_app_name_and_time,
+            android_include_title_and_message=android_include_title_and_message,
+            android_apply_background_color_in_text_editor=android_apply_background_color_in_text_editor,
+            android_image_scaling=android_image_scaling,
+            android_banner_image_url=android_banner_image_url,
+            android_collapsed_push_notification=android_collapsed_push_notification,
+            ios_title=ios_title,
+            ios_message=ios_message,
+            ios_default_click_action=ios_default_click_action,
+            ios_default_click_action_value=ios_default_click_action_value,
+            ios_subtitle=ios_subtitle,
+            ios_allow_bg_refresh=ios_allow_bg_refresh,
+            ios_rich_media_type=ios_rich_media_type,
+            ios_rich_media_value=ios_rich_media_value,
+            ios_image_url=ios_image_url,
+            ios_input_gif_url=ios_input_gif_url,
+            ios_key_value_pairs=ios_key_value_pairs,
+            ios_background_color_code=ios_background_color_code,
+            ios_apply_background_color_in_text_editor=ios_apply_background_color_in_text_editor,
+            ios_template_type=ios_template_type,
+            ios_custom_template_id=ios_custom_template_id,
+            ios_custom_template_version=ios_custom_template_version,
+            ios_template_backup=ios_template_backup,
+            ios_carousel_content=ios_carousel_content,
+            ios_send_to_all_eligible_device=ios_send_to_all_eligible_device,
+            ios_exclude_provisional=ios_exclude_provisional,
+            ios_send_to_only_provisional=ios_send_to_only_provisional,
+            ios_buttons=ios_buttons,
+            ios_advanced=ios_advanced,
+            ios_push_content_override=ios_push_content_override,
+            web_redirect_url=web_redirect_url,
+            web_image_url=web_image_url,
+            web_auto_dismiss_notification=web_auto_dismiss_notification,
+            web_buttons=web_buttons,
+            web_advanced=web_advanced,
+            web_icon_image_type=web_icon_image_type,
+            web_icon_url=web_icon_url,
+            web_push_content_override=web_push_content_override,
+            content_type=content_type,
+            subscription_category=subscription_category,
+            tags=tags,
+            team=team,
+            business_event=business_event,
+            send_to_triggered_platform_only=send_to_triggered_platform_only,
+            broadcast_live_activity_id=broadcast_live_activity_id,
+            geofences=geofences,
+            scheduling_delivery_type=scheduling_delivery_type,
+            start_time=start_time,
+            end_time=end_time,
+            periodic_details=periodic_details,
+            bts_details=bts_details,
+            user_timezone_details=user_timezone_details,
+            connector_type=connector_type,
+            connector_name=connector_name,
+            is_all_user_campaign=is_all_user_campaign,
+            custom_segment_id=custom_segment_id,
+            utm_source=utm_source,
+            utm_medium=utm_medium,
+            utm_campaign=utm_campaign,
+            utm_term=utm_term,
+            utm_content=utm_content,
+            utm_custom=utm_custom,
+            basic_details=basic_details,
+            campaign_content=campaign_content,
+            scheduling_details=scheduling_details,
+            segmentation_details=segmentation_details,
+            connector=connector,
+            trigger_condition=trigger_condition,
+            delivery_controls=delivery_controls,
+            conversion_goal_details=conversion_goal_details,
+            control_group_details=control_group_details,
+            utm_params=utm_params,
+            advanced=advanced,
+            campaign_audience_limit=campaign_audience_limit,
+            locales=locales,
+            variation_details=variation_details,
+        )
+
+    @mcp.tool()
+    def search_campaigns(
+        channels: Optional[List[str]] = None,
+        delivery_type: Optional[List[str]] = None,
+        status: Optional[List[str]] = None,
+        created_by: Optional[List[str]] = None,
+        created_date_from: Optional[str] = None,
+        created_date_to: Optional[str] = None,
+        campaign_id: Optional[str] = None,
+        name: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        page: int = 1,
+        limit: int = 10,
+        include_child_campaigns: bool = False,
+        include_archive_campaigns: bool = False,
+    ) -> dict:
+        """Search MoEngage campaigns with optional filters and pagination.
+
+        All filters combine with AND logic — all provided filters must match.
+        Zero results is not an error: returns {success: true, campaigns: [], has_more: false}.
+
+        channels: List of channels to filter by (e.g. ["EMAIL", "PUSH", "SMS"])
+        delivery_type: List of delivery types (ONE_TIME, PERIODIC, EVENT_TRIGGERED,
+            BUSINESS_EVENT_TRIGGERED, DEVICE_TRIGGERED, LOCATION_TRIGGERED, BROADCAST_LIVE_ACTIVITY)
+        status: List of statuses (ACTIVE, SCHEDULED, PAUSED, SENT, STOPPED, ARCHIVED)
+        created_by: List of creator email addresses
+        created_date_from: ISO date string for range start (required with created_date_to)
+        created_date_to: ISO date string for range end (required with created_date_from)
+        campaign_id: Filter by specific campaign ID (regular filter, not a direct lookup)
+        name: Substring match on campaign name (case-insensitive)
+        tags: List of tags to filter by
+        page: Page number, starting at 1 (default: 1)
+        limit: Results per page, 1–15 (default: 10)
+        include_child_campaigns: Include child campaign executions in results (default: false)
+        include_archive_campaigns: Include archived campaigns in results (default: false)
+
+        Date range: created_date_from and created_date_to must both be provided together.
+
+        Rate limit: 5/min, 25/hr, 100/day.
+
+        Pagination: page (1-indexed) + limit (max 15). has_more is heuristic
+        (count == limit) — may false-positive on exact multiples of limit.
+
+        Note: Returns full raw campaign objects from the API — no field curation.
+        Additional fields beyond the basics include: flow_id, flow_name, parent_id,
+        basic_details.name, basic_details.tags, scheduling_details, among others.
+
+        Field name differences vs get_campaign_meta: status vs campaign_status,
+        basic_details.name vs campaign_name, parent_id vs parent_campaign_id.
+
+        Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.search import search_campaigns as _impl
+
+        return _impl(
+            channels=channels,
+            delivery_type=delivery_type,
+            status=status,
+            created_by=created_by,
+            created_date_from=created_date_from,
+            created_date_to=created_date_to,
+            campaign_id=campaign_id,
+            name=name,
+            tags=tags,
+            page=page,
+            limit=limit,
+            include_child_campaigns=include_child_campaigns,
+            include_archive_campaigns=include_archive_campaigns,
+        )
+
+    @mcp.tool()
+    def get_campaign_meta(
+        campaign_id: Optional[str] = None,
+        channels: Optional[List[str]] = None,
+        delivery_type: Optional[List[str]] = None,
+        status: Optional[List[str]] = None,
+        created_by: Optional[List[str]] = None,
+        created_date_from: Optional[str] = None,
+        created_date_to: Optional[str] = None,
+        name: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        page: int = 1,
+        limit: int = 10,
+        include_child_campaigns: bool = False,
+    ) -> dict:
+        """Get detailed campaign metadata including reachability_details for scheduled campaigns.
+
+        Accepts the same filters as search_campaigns. Returns the full campaign object
+        from MoEngage — no field curation. reachability_details (count + last_updated_time)
+        is only populated for scheduled campaigns (one-time, business event-triggered, and
+        event-triggered delivery types). Absent for periodic, active, or other non-scheduled
+        campaigns. Reachability is calculated once daily and cached for 24 hours.
+
+        Supported channels: EMAIL, PUSH, SMS, WHATSAPP, FACEBOOK, GOOGLE ADS, CONNECTORS
+        Supported delivery_type: ONE_TIME, PERIODIC, EVENT_TRIGGERED, BUSINESS_TRIGGERED
+        Supported status: SCHEDULED, ACTIVE, PAUSED, SENT, STOPPED, RETIRED, ARCHIVED
+
+        created_date_from and created_date_to must both be provided together (ISO 8601 dates).
+        include_child_campaigns: Include child campaigns (flow nodes and periodic children).
+          When true, use flow_id, flow_name, or parent_campaign_id in the response to
+          identify parent-child relationships. Periodic parent campaigns include total_child_campaigns.
+
+        When campaign_id is provided and no campaign is found:
+        {success: false, error: "Campaign not found", campaign_id: "<id>"}
+
+        Rate limit: 5/min, 25/hr, 100/day.
+
+        Pagination: page (1-indexed) + limit (max 15). has_more is heuristic
+        (count == limit) — may false-positive on exact multiples of limit.
+
+        Additional fields in response: campaign_team, platform array, among others.
+
+        Field name differences vs search_campaigns: campaign_status vs status,
+        campaign_name vs basic_details.name, parent_campaign_id vs parent_id.
+
+        Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
+                 Each campaign may include: total_child_campaigns (periodic parents),
+                 parent_campaign_id (child campaigns), reachability_details (scheduled only).
+                 {success: false, error: "Campaign not found", campaign_id} if id lookup finds nothing.
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.meta import get_campaign_meta as _impl
+
+        return _impl(
+            campaign_id=campaign_id,
+            channels=channels,
+            delivery_type=delivery_type,
+            status=status,
+            created_by=created_by,
+            created_date_from=created_date_from,
+            created_date_to=created_date_to,
+            name=name,
+            tags=tags,
+            page=page,
+            limit=limit,
+            include_child_campaigns=include_child_campaigns,
+        )
+
+    @mcp.tool()
+    def get_child_executions(
+        parent_campaign_id: str,
+        page: int = 1,
+        limit: int = 15,
+    ) -> dict:
+        """Get child executions for a periodic or business-event-triggered campaign.
+
+        Returns a curated list of executions with sent_time, status, and campaign_id
+        per execution, plus total_instances (total count across all pages).
+        Sort: most recent sent_time first.
+
+        Note: this endpoint only works for PERIODIC and BUSINESS_EVENT_TRIGGERED
+        parent campaigns. Calling it on a ONE_TIME campaign returns no results.
+
+        parent_campaign_id: The ID of the parent periodic or business-event-triggered campaign.
+          Any version ID is accepted — automatically resolved to the latest version.
+        page: Page number, starting at 1 (default: 1)
+        limit: Results per page, max 15 (default: 15)
+
+        Supported channels: Email and Push only.
+
+        Rate limit: not explicitly documented.
+
+        Pagination: page (1-indexed) + limit (max 15). has_more uses total_instances
+        when available; None when total_instances is missing (unknown).
+
+        Returns: {success: true, executions: [{campaign_id, dashboard_url,
+                  sent_time, status}], total_instances: N, page, limit, has_more,
+                  parent_campaign_id, parent_dashboard_url}
+                 Status values are mixed-case: Sent, Sending, Scheduled, Failed.
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.child_executions import get_child_executions as _impl
+
+        return _impl(
+            parent_campaign_id=parent_campaign_id,
+            page=page,
+            limit=limit,
+        )
+
+    @mcp.tool()
+    def update_campaign(
+        campaign_id: str,
+        updated_by: str,
+        channel: str,
+        campaign_status: Optional[str] = None,
+        campaign_delivery_type: Optional[str] = None,
+        # --- EMAIL CONTENT ---
+        subject: Optional[str] = None,
+        sender_name: Optional[str] = None,
+        from_address: Optional[str] = None,
+        reply_to_address: Optional[str] = None,
+        html_content: Optional[str] = None,
+        template_id: Optional[str] = None,
+        preview_text: Optional[str] = None,
+        cc_ids: Optional[List[str]] = None,
+        bcc_ids: Optional[List[str]] = None,
+        custom_template_version: Optional[int] = None,
+        attachments: Optional[List[dict]] = None,
+        # --- PUSH CONTENT ---
+        platforms: Optional[List[str]] = None,
+        push_title: Optional[str] = None,
+        push_message: Optional[str] = None,
+        android_notification_channel: Optional[str] = None,
+        android_default_click_action: Optional[str] = None,
+        android_default_click_action_value: Optional[str] = None,
+        android_image_url: Optional[str] = None,
+        android_input_gif_url: Optional[str] = None,
+        android_key_value_pairs: Optional[List[dict]] = None,
+        android_buttons: Optional[List[dict]] = None,
+        android_advanced: Optional[dict] = None,
+        android_push_content_override: Optional[dict] = None,
+        android_summary: Optional[str] = None,
+        android_push_amp_plus_enabled: Optional[bool] = None,
+        android_template_type: Optional[str] = None,
+        android_custom_template_id: Optional[str] = None,
+        android_custom_template_version: Optional[int] = None,
+        android_timer: Optional[dict] = None,
+        android_template_backup: Optional[dict] = None,
+        android_carousel_content: Optional[dict] = None,
+        android_background_color_code: Optional[str] = None,
+        android_app_name_color_code: Optional[str] = None,
+        android_notification_control_color: Optional[str] = None,
+        android_include_app_name_and_time: Optional[bool] = None,
+        android_include_title_and_message: Optional[bool] = None,
+        android_apply_background_color_in_text_editor: Optional[bool] = None,
+        android_image_scaling: Optional[str] = None,
+        android_banner_image_url: Optional[str] = None,
+        android_collapsed_push_notification: Optional[str] = None,
+        ios_title: Optional[str] = None,
+        ios_message: Optional[str] = None,
+        ios_default_click_action: Optional[str] = None,
+        ios_default_click_action_value: Optional[str] = None,
+        ios_subtitle: Optional[str] = None,
+        ios_allow_bg_refresh: Optional[bool] = None,
+        ios_rich_media_type: Optional[str] = None,
+        ios_rich_media_value: Optional[str] = None,
+        ios_image_url: Optional[str] = None,
+        ios_input_gif_url: Optional[str] = None,
+        ios_key_value_pairs: Optional[List[dict]] = None,
+        ios_background_color_code: Optional[str] = None,
+        ios_apply_background_color_in_text_editor: Optional[bool] = None,
+        ios_template_type: Optional[str] = None,
+        ios_custom_template_id: Optional[str] = None,
+        ios_custom_template_version: Optional[int] = None,
+        ios_template_backup: Optional[dict] = None,
+        ios_carousel_content: Optional[dict] = None,
+        ios_send_to_all_eligible_device: Optional[bool] = None,
+        ios_exclude_provisional: Optional[bool] = None,
+        ios_send_to_only_provisional: Optional[bool] = None,
+        ios_buttons: Optional[List[dict]] = None,
+        ios_advanced: Optional[dict] = None,
+        ios_push_content_override: Optional[dict] = None,
+        web_redirect_url: Optional[str] = None,
+        web_image_url: Optional[str] = None,
+        web_auto_dismiss_notification: Optional[bool] = None,
+        web_buttons: Optional[List[dict]] = None,
+        web_advanced: Optional[dict] = None,
+        web_icon_image_type: Optional[str] = None,
+        web_icon_url: Optional[str] = None,
+        web_push_content_override: Optional[dict] = None,
+        # --- BASIC DETAILS ---
+        campaign_name: Optional[str] = None,
+        content_type: Optional[str] = None,
+        subscription_category: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        team: Optional[str] = None,
+        business_event: Optional[str] = None,
+        send_to_triggered_platform_only: Optional[bool] = None,
+        broadcast_live_activity_id: Optional[str] = None,
+        geofences: Optional[dict] = None,
+        # --- SCHEDULING ---
+        scheduling_delivery_type: Optional[str] = None,
+        start_time: Optional[str] = None,
+        end_time: Optional[str] = None,
+        periodic_details: Optional[dict] = None,
+        bts_details: Optional[dict] = None,
+        user_timezone_details: Optional[dict] = None,
+        # --- CONNECTOR ---
+        connector_type: Optional[str] = None,
+        connector_name: Optional[str] = None,
+        # --- SEGMENTATION SHORTCUTS ---
+        is_all_user_campaign: Optional[bool] = None,
+        custom_segment_id: Optional[str] = None,
+        # --- UTM ---
+        utm_source: Optional[str] = None,
+        utm_medium: Optional[str] = None,
+        utm_campaign: Optional[str] = None,
+        utm_term: Optional[str] = None,
+        utm_content: Optional[str] = None,
+        utm_custom: Optional[str] = None,
+        # --- DICT OVERRIDES ---
+        basic_details: Optional[dict] = None,
+        campaign_content: Optional[dict] = None,
+        scheduling_details: Optional[dict] = None,
+        segmentation_details: Optional[dict] = None,
+        connector: Optional[dict] = None,
+        trigger_condition: Optional[dict] = None,
+        delivery_controls: Optional[dict] = None,
+        conversion_goal_details: Optional[dict] = None,
+        control_group_details: Optional[dict] = None,
+        utm_params: Optional[dict] = None,
+        advanced: Optional[dict] = None,
+        locales: Optional[List[str]] = None,
+        variation_details: Optional[dict] = None,
+    ) -> dict:
+        """Update an existing campaign using PATCH semantics — only provided fields are sent.
+
+        All flat params are optional. Only sub-objects where at least one param is set are
+        included in the PATCH payload. Dict overrides replace auto-built sub-objects.
+
+        PATCH semantics: When providing a dict override like campaign_content, include ALL
+        fields you want to keep — the API replaces the entire sub-object, not deep merge.
+
+        Status restrictions (validated locally before API call):
+          - STOPPED / ARCHIVED: All updates rejected.
+          - ACTIVE: trigger_condition, segmentation_details, conversion_goal_details,
+            scheduling_details.delivery_type, scheduling_details.start_time blocked.
+          - SCHEDULED: scheduling_details.delivery_type blocked.
+
+        --- REQUIRED ---
+        campaign_id: Campaign to update.
+        updated_by: Updater email address (must contain @).
+        channel: EMAIL or PUSH.
+
+        --- STATUS CONTEXT ---
+        campaign_status: Current status — drives restriction validation.
+        campaign_delivery_type: e.g. EVENT_TRIGGERED — drives cache_warning.
+
+        --- EMAIL CONTENT (sends campaign_content when any email param set) ---
+        subject: Email subject line.
+        sender_name: Display name for sender.
+        from_address: Sending email address.
+        reply_to_address: Reply-to address.
+        html_content: Raw HTML body (mutually exclusive with template_id).
+        template_id: Saved template ID (mutually exclusive with html_content).
+        preview_text: Email preheader text.
+        cc_ids: CC email addresses list.
+        bcc_ids: BCC email addresses list.
+        custom_template_version: Template version number override.
+        attachments: List of attachment dicts.
+
+        --- PUSH CONTENT (sends campaign_content when any push param set) ---
+        platforms: Target platforms list — ANDROID, IOS, WEB (required for push content).
+        push_title: Notification title (required for push content).
+        push_message: Notification body (required for push content).
+        android_notification_channel: Android channel ID (default: "default").
+        android_default_click_action: Click action type (default: "DEEPLINKING").
+        android_default_click_action_value: Deep link URL.
+        android_image_url: Android notification image URL.
+        android_input_gif_url: Android notification GIF URL.
+        android_key_value_pairs: Custom key-value pairs.
+        android_buttons: Android push action buttons list.
+        android_advanced: Android advanced options dict.
+        android_push_content_override: Replaces auto-built Android content block.
+        android_summary: Android notification summary text.
+        android_push_amp_plus_enabled: Enable Push Amplification Plus.
+        android_template_type: BASIC, STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL,
+          IMAGE_BANNER_WITH_TEXT, TIMER, TIMER_WITH_PROGRESS_BAR, or Custom.
+        android_custom_template_id: Custom template ID.
+        android_custom_template_version: Custom template version.
+        android_timer: Timer config dict.
+        android_template_backup: Fallback template dict.
+        android_carousel_content: Carousel content dict.
+        android_background_color_code: Hex color for notification background.
+        android_app_name_color_code: Hex color for app name text.
+        android_notification_control_color: LIGHT or DARK.
+        android_include_app_name_and_time: Show app name and time.
+        android_include_title_and_message: Show title and message.
+        android_apply_background_color_in_text_editor: Apply bg color in editor.
+        android_image_scaling: FIT_INSIDE_IMAGE_CONTAINER or FILL_IMAGE_CONTAINER.
+        android_banner_image_url: Banner image URL.
+        android_collapsed_push_notification: Collapsed push style.
+        ios_title: iOS title (falls back to push_title).
+        ios_message: iOS message (falls back to push_message).
+        ios_default_click_action: iOS click action type.
+        ios_default_click_action_value: iOS click action URL.
+        ios_subtitle: iOS notification subtitle.
+        ios_allow_bg_refresh: Allow background refresh.
+        ios_rich_media_type: IMAGE, VIDEO, AUDIO, or GIF.
+        ios_rich_media_value: Rich media URL value.
+        ios_image_url: iOS notification image URL.
+        ios_input_gif_url: iOS notification GIF URL.
+        ios_key_value_pairs: Custom key-value pairs for iOS.
+        ios_background_color_code: Hex color for notification background.
+        ios_apply_background_color_in_text_editor: Apply bg color in editor.
+        ios_template_type: BASIC, STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, or Custom.
+        ios_custom_template_id: Custom template ID.
+        ios_custom_template_version: Custom template version.
+        ios_template_backup: Fallback template dict.
+        ios_carousel_content: Carousel content dict.
+        ios_send_to_all_eligible_device: Send to all eligible iOS devices.
+        ios_exclude_provisional: Exclude provisional push devices.
+        ios_send_to_only_provisional: Send only to provisional.
+        ios_buttons: iOS push action buttons list.
+        ios_advanced: iOS advanced options dict.
+        ios_push_content_override: Replaces auto-built iOS content block.
+        web_redirect_url: Web push redirect URL.
+        web_image_url: Web push notification image URL.
+        web_auto_dismiss_notification: Auto-dismiss web notification.
+        web_buttons: Web push action buttons list.
+        web_advanced: Web advanced options dict.
+        web_icon_image_type: DEFAULT or ICON_URL.
+        web_icon_url: Custom icon URL for web push.
+        web_push_content_override: Replaces auto-built Web content block.
+
+        --- BASIC DETAILS (sends basic_details when any param set) ---
+        campaign_name: New campaign name.
+        content_type: PROMOTIONAL or TRANSACTIONAL (EMAIL only).
+        subscription_category: Subscription category (EMAIL PROMOTIONAL only).
+        tags: Campaign tags list (replaces existing tags).
+        team: Team name.
+        business_event: Business event name.
+        send_to_triggered_platform_only: Send only to triggering platform (PUSH).
+        broadcast_live_activity_id: Live Activity broadcast ID (PUSH iOS).
+        geofences: Geofence config dict (PUSH LOCATION_TRIGGERED).
+
+        --- SCHEDULING (sends scheduling_details when any param set) ---
+        scheduling_delivery_type: AT_FIXED_TIME, ASAP, SEND_IN_BTS, SEND_IN_USER_TIMEZONE.
+        start_time: ISO 8601 start datetime. Blocked for ACTIVE campaigns.
+        end_time: ISO 8601 expiry datetime.
+        periodic_details: Periodic scheduling config dict.
+        bts_details: Best-time-to-send config dict.
+        user_timezone_details: User timezone config dict.
+
+        --- CONNECTOR ---
+        connector_type: Email service provider.
+        connector_name: Connector config name.
+
+        --- SEGMENTATION SHORTCUTS ---
+        is_all_user_campaign: Target all users.
+        custom_segment_id: Target a specific segment.
+
+        --- UTM ---
+        utm_source, utm_medium, utm_campaign, utm_term, utm_content, utm_custom.
+
+        --- DICT OVERRIDES ---
+        basic_details: Full basic_details dict.
+        campaign_content: Full campaign_content dict.
+        scheduling_details: Full scheduling_details dict.
+        segmentation_details: Full segmentation_details dict. Blocked for ACTIVE.
+        connector: Full connector dict.
+        trigger_condition: Full trigger_condition dict. Blocked for ACTIVE.
+        delivery_controls: Full delivery_controls dict.
+        conversion_goal_details: Full conversion_goal_details dict. Blocked for ACTIVE.
+        control_group_details: Full control_group_details dict.
+        utm_params: Full UTM params dict.
+        advanced: Full advanced dict (PUSH only).
+        locales: Locale configuration for A/B testing.
+        variation_details: Variation metadata for A/B testing.
+
+        Rate limit: 5/min, 25/hr, 100/day.
+
+        Returns: {success: true, campaign_id, dashboard_url} on success.
+                 (+ cache_warning if EVENT_TRIGGERED with content changes)
+                 {success: false, error, campaign_id} on status restriction.
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.update import update_campaign as _impl
+
+        return _impl(
+            campaign_id=campaign_id,
+            updated_by=updated_by,
+            channel=channel,
+            campaign_status=campaign_status,
+            campaign_delivery_type=campaign_delivery_type,
+            subject=subject,
+            sender_name=sender_name,
+            from_address=from_address,
+            reply_to_address=reply_to_address,
+            html_content=html_content,
+            template_id=template_id,
+            preview_text=preview_text,
+            cc_ids=cc_ids,
+            bcc_ids=bcc_ids,
+            custom_template_version=custom_template_version,
+            attachments=attachments,
+            platforms=platforms,
+            push_title=push_title,
+            push_message=push_message,
+            android_notification_channel=android_notification_channel,
+            android_default_click_action=android_default_click_action,
+            android_default_click_action_value=android_default_click_action_value,
+            android_image_url=android_image_url,
+            android_input_gif_url=android_input_gif_url,
+            android_key_value_pairs=android_key_value_pairs,
+            android_buttons=android_buttons,
+            android_advanced=android_advanced,
+            android_push_content_override=android_push_content_override,
+            android_summary=android_summary,
+            android_push_amp_plus_enabled=android_push_amp_plus_enabled,
+            android_template_type=android_template_type,
+            android_custom_template_id=android_custom_template_id,
+            android_custom_template_version=android_custom_template_version,
+            android_timer=android_timer,
+            android_template_backup=android_template_backup,
+            android_carousel_content=android_carousel_content,
+            android_background_color_code=android_background_color_code,
+            android_app_name_color_code=android_app_name_color_code,
+            android_notification_control_color=android_notification_control_color,
+            android_include_app_name_and_time=android_include_app_name_and_time,
+            android_include_title_and_message=android_include_title_and_message,
+            android_apply_background_color_in_text_editor=android_apply_background_color_in_text_editor,
+            android_image_scaling=android_image_scaling,
+            android_banner_image_url=android_banner_image_url,
+            android_collapsed_push_notification=android_collapsed_push_notification,
+            ios_title=ios_title,
+            ios_message=ios_message,
+            ios_default_click_action=ios_default_click_action,
+            ios_default_click_action_value=ios_default_click_action_value,
+            ios_subtitle=ios_subtitle,
+            ios_allow_bg_refresh=ios_allow_bg_refresh,
+            ios_rich_media_type=ios_rich_media_type,
+            ios_rich_media_value=ios_rich_media_value,
+            ios_image_url=ios_image_url,
+            ios_input_gif_url=ios_input_gif_url,
+            ios_key_value_pairs=ios_key_value_pairs,
+            ios_background_color_code=ios_background_color_code,
+            ios_apply_background_color_in_text_editor=ios_apply_background_color_in_text_editor,
+            ios_template_type=ios_template_type,
+            ios_custom_template_id=ios_custom_template_id,
+            ios_custom_template_version=ios_custom_template_version,
+            ios_template_backup=ios_template_backup,
+            ios_carousel_content=ios_carousel_content,
+            ios_send_to_all_eligible_device=ios_send_to_all_eligible_device,
+            ios_exclude_provisional=ios_exclude_provisional,
+            ios_send_to_only_provisional=ios_send_to_only_provisional,
+            ios_buttons=ios_buttons,
+            ios_advanced=ios_advanced,
+            ios_push_content_override=ios_push_content_override,
+            web_redirect_url=web_redirect_url,
+            web_image_url=web_image_url,
+            web_auto_dismiss_notification=web_auto_dismiss_notification,
+            web_buttons=web_buttons,
+            web_advanced=web_advanced,
+            web_icon_image_type=web_icon_image_type,
+            web_icon_url=web_icon_url,
+            web_push_content_override=web_push_content_override,
+            campaign_name=campaign_name,
+            content_type=content_type,
+            subscription_category=subscription_category,
+            tags=tags,
+            team=team,
+            business_event=business_event,
+            send_to_triggered_platform_only=send_to_triggered_platform_only,
+            broadcast_live_activity_id=broadcast_live_activity_id,
+            geofences=geofences,
+            scheduling_delivery_type=scheduling_delivery_type,
+            start_time=start_time,
+            end_time=end_time,
+            periodic_details=periodic_details,
+            bts_details=bts_details,
+            user_timezone_details=user_timezone_details,
+            connector_type=connector_type,
+            connector_name=connector_name,
+            is_all_user_campaign=is_all_user_campaign,
+            custom_segment_id=custom_segment_id,
+            utm_source=utm_source,
+            utm_medium=utm_medium,
+            utm_campaign=utm_campaign,
+            utm_term=utm_term,
+            utm_content=utm_content,
+            utm_custom=utm_custom,
+            basic_details=basic_details,
+            campaign_content=campaign_content,
+            scheduling_details=scheduling_details,
+            segmentation_details=segmentation_details,
+            connector=connector,
+            trigger_condition=trigger_condition,
+            delivery_controls=delivery_controls,
+            conversion_goal_details=conversion_goal_details,
+            control_group_details=control_group_details,
+            utm_params=utm_params,
+            advanced=advanced,
+            locales=locales,
+            variation_details=variation_details,
+        )
+
+    @mcp.tool()
+    def change_campaign_status(
+        action: str,
+        campaign_ids: List[str],
+    ) -> dict:
+        """Change the lifecycle state of 1-10 campaigns.
+
+        action: STOP, PAUSE, or RESUME.
+        campaign_ids: List of 1-10 campaign IDs to update.
+
+        STOP: Only valid for ONE_TIME campaigns in SCHEDULED state. Fails if the campaign
+              is already Active or has passed that state.
+        PAUSE/RESUME: Valid for Email and Push campaigns with delivery types PERIODIC,
+                      EVENT_TRIGGERED, DEVICE_TRIGGERED, or LOCATION_TRIGGERED.
+
+        Only campaigns created via the API can have their status changed.
+
+        Rate limit: 5/min, 25/hr, 100/day.
+
+        Processes all IDs in a single API call. Returns per-campaign result list.
+        Returns: {success: true, results: [{campaign_id, success: true, dashboard_url}]} on full success.
+                 {success: false, error: "All N campaign(s) failed: <msg>",
+                  results: [{campaign_id, success: false, error}], api_response} on API failure.
+                 {success: false, error: "<validation msg>"} on input validation failure.
+        """
+        from moengage_mcp.campaigns.tool_impl.change_status import change_campaign_status as _impl
+
+        return _impl(
+            action=action,
+            campaign_ids=campaign_ids,
+        )
+
+    @mcp.tool()
+    def test_campaign(
+        channel: str,
+        campaign_name: str,
+        user_attributes: List[dict],
+        # Email-specific (required for EMAIL channel — validated in impl)
+        subject: Optional[str] = None,
+        sender_name: Optional[str] = None,
+        from_address: Optional[str] = None,
+        reply_to_address: Optional[str] = None,
+        connector_type: Optional[str] = None,
+        connector_name: Optional[str] = None,
+        email_content_type: Optional[str] = None,
+        html_content: Optional[str] = None,
+        template_id: Optional[str] = None,
+        subscription_category: Optional[str] = None,
+        preview_text: Optional[str] = None,
+        # Email additional optional
+        utm_params: Optional[dict] = None,
+        cc_ids: Optional[List[str]] = None,
+        bcc_ids: Optional[List[str]] = None,
+        custom_template_version: Optional[int] = None,
+        attachments: Optional[List[dict]] = None,
+        # Push-specific (required for PUSH channel — validated in impl)
+        platforms: Optional[List[str]] = None,
+        push_title: Optional[str] = None,
+        push_message: Optional[str] = None,
+        android_notification_channel: Optional[str] = None,
+        android_default_click_action: Optional[str] = None,
+        android_default_click_action_value: Optional[str] = None,
+        # Android additional optional
+        android_image_url: Optional[str] = None,
+        android_input_gif_url: Optional[str] = None,
+        android_key_value_pairs: Optional[List[dict]] = None,
+        android_buttons: Optional[List[dict]] = None,
+        android_advanced: Optional[dict] = None,
+        android_push_content_override: Optional[dict] = None,
+        android_summary: Optional[str] = None,
+        android_push_amp_plus_enabled: Optional[bool] = None,
+        android_template_type: Optional[str] = None,
+        android_custom_template_id: Optional[str] = None,
+        android_custom_template_version: Optional[int] = None,
+        android_timer: Optional[dict] = None,
+        android_template_backup: Optional[dict] = None,
+        android_carousel_content: Optional[dict] = None,
+        android_background_color_code: Optional[str] = None,
+        android_app_name_color_code: Optional[str] = None,
+        android_notification_control_color: Optional[str] = None,
+        android_include_app_name_and_time: Optional[bool] = None,
+        android_include_title_and_message: Optional[bool] = None,
+        android_apply_background_color_in_text_editor: Optional[bool] = None,
+        android_image_scaling: Optional[str] = None,
+        android_banner_image_url: Optional[str] = None,
+        android_collapsed_push_notification: Optional[str] = None,
+        # iOS-specific optional
+        ios_title: Optional[str] = None,
+        ios_message: Optional[str] = None,
+        ios_default_click_action: Optional[str] = None,
+        ios_default_click_action_value: Optional[str] = None,
+        ios_subtitle: Optional[str] = None,
+        ios_allow_bg_refresh: Optional[bool] = None,
+        ios_rich_media_type: Optional[str] = None,
+        ios_rich_media_value: Optional[str] = None,
+        ios_image_url: Optional[str] = None,
+        ios_input_gif_url: Optional[str] = None,
+        ios_key_value_pairs: Optional[List[dict]] = None,
+        ios_background_color_code: Optional[str] = None,
+        ios_apply_background_color_in_text_editor: Optional[bool] = None,
+        ios_template_type: Optional[str] = None,
+        ios_custom_template_id: Optional[str] = None,
+        ios_custom_template_version: Optional[int] = None,
+        ios_template_backup: Optional[dict] = None,
+        ios_carousel_content: Optional[dict] = None,
+        ios_send_to_all_eligible_device: Optional[bool] = None,
+        ios_exclude_provisional: Optional[bool] = None,
+        ios_send_to_only_provisional: Optional[bool] = None,
+        ios_buttons: Optional[List[dict]] = None,
+        ios_advanced: Optional[dict] = None,
+        ios_push_content_override: Optional[dict] = None,
+        # Web-specific optional
+        web_redirect_url: Optional[str] = None,
+        web_image_url: Optional[str] = None,
+        web_auto_dismiss_notification: Optional[bool] = None,
+        web_buttons: Optional[List[dict]] = None,
+        web_advanced: Optional[dict] = None,
+        web_icon_image_type: Optional[str] = None,
+        web_icon_url: Optional[str] = None,
+        web_push_content_override: Optional[dict] = None,
+        # Shared optional
+        tags: Optional[List[str]] = None,
+        team: Optional[str] = None,
+        business_event: Optional[str] = None,
+        send_to_triggered_platform_only: Optional[bool] = None,
+        broadcast_live_activity_id: Optional[str] = None,
+        geofences: Optional[dict] = None,
+        locales: Optional[List[str]] = None,
+        variation_details: Optional[dict] = None,
+        personalization_details: Optional[dict] = None,
+        identifier_type: Optional[str] = None,
+        locale_name: Optional[str] = None,
+        variation: Optional[str] = None,
+        campaign_content_override: Optional[dict] = None,
+    ) -> dict:
+        """Send a test Email or Push campaign to specific recipients.
+
+        channel: EMAIL or PUSH.
+        campaign_name: Name for the test campaign.
+        user_attributes: List of dicts identifying recipients. Each dict has one key-value pair.
+          EMAIL examples: [{"email_id": "alice@example.com"}, {"email_id": "bob@example.com"}]
+          PUSH examples: [{"customer_id": "uid-123"}, {"push_token": "tok-abc"}]
+          Maximum 10 recipients for EMAIL test campaigns.
+
+        Required for EMAIL: from_address, and either html_content or template_id.
+        subject is required unless template_id is provided.
+        Required for PUSH: platforms (list of ANDROID/IOS/WEB), push_title, push_message.
+
+        Only campaigns created via the MoEngage API can be tested (dashboard-created campaigns
+        will be rejected by MoEngage with an appropriate error).
+
+        --- EMAIL PARAMS ---
+        subject: Email subject line (required unless template_id is provided).
+        sender_name: Display name for the sender (defaults to campaign_name).
+        from_address: Sending email address (required).
+        reply_to_address: Reply-to address (defaults to from_address).
+        connector_type: Email connector type (defaults to "AMAZON_SES").
+        connector_name: Connector config name (defaults to "default").
+        email_content_type: PROMOTIONAL or TRANSACTIONAL (default: PROMOTIONAL).
+        html_content: Raw HTML body (mutually exclusive with template_id).
+        template_id: Saved template ID (mutually exclusive with html_content).
+        subscription_category: Required for PROMOTIONAL emails.
+        preview_text: Preheader text shown in inbox previews.
+        utm_params: UTM tracking parameters dict (injected at payload top level).
+        cc_ids: CC email addresses list.
+        bcc_ids: BCC email addresses list.
+        custom_template_version: Template version number override.
+        attachments: List of attachment dicts.
+
+        --- PUSH PARAMS ---
+        platforms: Target platforms — list of ANDROID, IOS, WEB (required).
+        push_title: Notification title (required).
+        push_message: Notification body (required).
+        android_notification_channel: Android channel ID (default: "default").
+        android_default_click_action: Android click action (default: "DEEPLINKING").
+        android_default_click_action_value: Deep link URL for DEEPLINKING.
+        android_image_url: Android notification image URL.
+        android_input_gif_url: Android notification GIF URL.
+        android_key_value_pairs: Custom key-value pairs for Android.
+        android_buttons: Android push action buttons list.
+        android_advanced: Android advanced options dict.
+        android_push_content_override: Replaces auto-built Android content block entirely.
+          Flat android_* params are ignored when this is provided.
+        android_summary: Android notification summary text.
+        android_push_amp_plus_enabled: Enable Push Amplification Plus for Android (default: False).
+        android_template_type: Android template type — BASIC, STYLIZED_BASIC,
+          SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT, TIMER, TIMER_WITH_PROGRESS_BAR,
+          or Custom (default: "BASIC").
+        android_custom_template_id: Custom template ID (used with Custom template_type).
+        android_custom_template_version: Custom template version.
+        android_timer: Timer configuration dict for countdown notifications.
+        android_template_backup: Fallback template dict for custom templates.
+        android_carousel_content: Carousel content dict for carousel notifications.
+        android_background_color_code: Hex color for notification background
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT).
+        android_app_name_color_code: Hex color for app name text
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT).
+        android_notification_control_color: LIGHT or DARK control color
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT).
+        android_include_app_name_and_time: Show app name and time (IMAGE_BANNER_WITH_TEXT).
+        android_include_title_and_message: Show title and message (IMAGE_BANNER_WITH_TEXT).
+        android_apply_background_color_in_text_editor: Apply background color in text editor
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT).
+        android_image_scaling: FIT_INSIDE_IMAGE_CONTAINER or FILL_IMAGE_CONTAINER
+          (SIMPLE_IMAGE_CAROUSEL, IMAGE_BANNER_WITH_TEXT).
+        android_banner_image_url: Banner image URL (required for IMAGE_BANNER_WITH_TEXT).
+        android_collapsed_push_notification: Collapsed push style e.g. "SAME_AS_TEMPLATE_BACKUP"
+          (IMAGE_BANNER_WITH_TEXT).
+        ios_title: iOS title (falls back to push_title if not set).
+        ios_message: iOS message body (falls back to push_message if not set).
+        ios_default_click_action: iOS click action type.
+        ios_default_click_action_value: iOS click action URL/value.
+        ios_subtitle: iOS notification subtitle.
+        ios_allow_bg_refresh: Allow background refresh for iOS push.
+        ios_rich_media_type: iOS rich media type — IMAGE, VIDEO, AUDIO, GIF.
+        ios_rich_media_value: iOS rich media URL value.
+        ios_image_url: iOS notification image URL.
+        ios_input_gif_url: iOS notification GIF URL.
+        ios_key_value_pairs: Custom key-value pairs for iOS push.
+        ios_background_color_code: Hex color for notification background
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL).
+        ios_apply_background_color_in_text_editor: Apply background color in text editor
+          (STYLIZED_BASIC, SIMPLE_IMAGE_CAROUSEL).
+        ios_template_type: iOS template type — BASIC, STYLIZED_BASIC,
+          SIMPLE_IMAGE_CAROUSEL, or Custom (default: "BASIC").
+        ios_custom_template_id: Custom template ID (used with Custom template_type).
+        ios_custom_template_version: Custom template version.
+        ios_template_backup: Fallback template dict for custom templates.
+        ios_carousel_content: Carousel content dict for carousel notifications.
+        ios_send_to_all_eligible_device: Send to all eligible iOS devices (default True).
+        ios_exclude_provisional: Exclude provisional push devices (mutually exclusive
+          with ios_send_to_only_provisional).
+        ios_send_to_only_provisional: Send only to provisional push devices (mutually
+          exclusive with ios_exclude_provisional).
+        ios_buttons: iOS push action buttons list.
+        ios_advanced: iOS advanced options dict.
+        ios_push_content_override: Replaces auto-built iOS content block entirely.
+          Flat ios_* content params are ignored when this is provided.
+        web_redirect_url: Web push redirect URL (required by MoEngage for WEB platform).
+        web_image_url: Web push notification image URL.
+        web_auto_dismiss_notification: Auto-dismiss web push notification after display.
+        web_buttons: Web push action buttons list.
+        web_advanced: Web advanced options dict.
+        web_icon_image_type: DEFAULT or ICON_URL — web notification icon source.
+        web_icon_url: Custom icon URL for web push (used when icon_image_type is ICON_URL).
+        web_push_content_override: Replaces auto-built Web content block entirely.
+          Flat web_* params are ignored when this is provided.
+
+        --- SHARED PARAMS ---
+        tags: Campaign tags list (injected into basic_details).
+        team: Team name (injected into basic_details).
+        business_event: Business event name (injected into basic_details).
+        send_to_triggered_platform_only: Send only to the platform that triggered the event
+          (PUSH only).
+        broadcast_live_activity_id: Live Activity broadcast ID (PUSH iOS only).
+        geofences: Geofence configuration dict (PUSH LOCATION_TRIGGERED only).
+        locales: List of locale codes for multi-locale content. For locale-keyed content
+          structure, use campaign_content_override instead.
+        variation_details: Variation metadata dict for A/B test content.
+        personalization_details: Flat dict of attribute overrides for test rendering.
+          Format: {"UserAttribute[First Name]": "Alice", "EventAttribute[App_Version]": "2.0"}
+        identifier_type: Override auto-detected MoEngage identifier type (e.g. "PUSH_ID",
+          "MOE_GAID", "ADVERTISING_IDENTIFIER", "CUSTOM_SEGMENT"). When set, bypasses
+          key-based auto-detection from user_attributes keys entirely.
+        locale_name: Locale name to inject into test_campaign_meta (e.g. "en", "ar").
+        variation: Variation name to inject into test_campaign_meta (e.g. "A", "B").
+        campaign_content_override: Replaces the entire auto-built campaign_content section.
+          Highest-precedence override — all channel-specific content params are ignored.
+
+        Rate limit: 5/min, 25/hr, 100/day.
+
+        Returns: {success: true, recipients_requested, total_success_count,
+                  total_failed_count, batches: [{platforms, locale, variation,
+                  success_count, failed_count, succeeded: [[...]], failed}],
+                  note?: str} on success.
+                 When recipients_requested > total_success_count + total_failed_count,
+                 a note explains that MoEngage silently skipped recipients without
+                 eligible devices for the targeted platform(s).
+                 {success: false, error, status_code, api_response} on API error.
+                 {success: false, error: "<validation msg>"} on input validation failure.
+        """
+        from moengage_mcp.campaigns.tool_impl.test_send import test_campaign as _impl
+
+        return _impl(
+            channel=channel,
+            campaign_name=campaign_name,
+            user_attributes=user_attributes,
+            subject=subject,
+            sender_name=sender_name,
+            from_address=from_address,
+            reply_to_address=reply_to_address,
+            connector_type=connector_type,
+            connector_name=connector_name,
+            email_content_type=email_content_type,
+            html_content=html_content,
+            template_id=template_id,
+            subscription_category=subscription_category,
+            preview_text=preview_text,
+            utm_params=utm_params,
+            cc_ids=cc_ids,
+            bcc_ids=bcc_ids,
+            custom_template_version=custom_template_version,
+            attachments=attachments,
+            platforms=platforms,
+            push_title=push_title,
+            push_message=push_message,
+            android_notification_channel=android_notification_channel,
+            android_default_click_action=android_default_click_action,
+            android_default_click_action_value=android_default_click_action_value,
+            android_image_url=android_image_url,
+            android_input_gif_url=android_input_gif_url,
+            android_key_value_pairs=android_key_value_pairs,
+            android_buttons=android_buttons,
+            android_advanced=android_advanced,
+            android_push_content_override=android_push_content_override,
+            android_summary=android_summary,
+            android_push_amp_plus_enabled=android_push_amp_plus_enabled,
+            android_template_type=android_template_type,
+            android_custom_template_id=android_custom_template_id,
+            android_custom_template_version=android_custom_template_version,
+            android_timer=android_timer,
+            android_template_backup=android_template_backup,
+            android_carousel_content=android_carousel_content,
+            android_background_color_code=android_background_color_code,
+            android_app_name_color_code=android_app_name_color_code,
+            android_notification_control_color=android_notification_control_color,
+            android_include_app_name_and_time=android_include_app_name_and_time,
+            android_include_title_and_message=android_include_title_and_message,
+            android_apply_background_color_in_text_editor=android_apply_background_color_in_text_editor,
+            android_image_scaling=android_image_scaling,
+            android_banner_image_url=android_banner_image_url,
+            android_collapsed_push_notification=android_collapsed_push_notification,
+            ios_title=ios_title,
+            ios_message=ios_message,
+            ios_default_click_action=ios_default_click_action,
+            ios_default_click_action_value=ios_default_click_action_value,
+            ios_send_to_all_eligible_device=ios_send_to_all_eligible_device,
+            ios_exclude_provisional=ios_exclude_provisional,
+            ios_send_to_only_provisional=ios_send_to_only_provisional,
+            ios_buttons=ios_buttons,
+            ios_advanced=ios_advanced,
+            ios_push_content_override=ios_push_content_override,
+            ios_subtitle=ios_subtitle,
+            ios_allow_bg_refresh=ios_allow_bg_refresh,
+            ios_rich_media_type=ios_rich_media_type,
+            ios_rich_media_value=ios_rich_media_value,
+            ios_image_url=ios_image_url,
+            ios_input_gif_url=ios_input_gif_url,
+            ios_key_value_pairs=ios_key_value_pairs,
+            ios_background_color_code=ios_background_color_code,
+            ios_apply_background_color_in_text_editor=ios_apply_background_color_in_text_editor,
+            ios_template_type=ios_template_type,
+            ios_custom_template_id=ios_custom_template_id,
+            ios_custom_template_version=ios_custom_template_version,
+            ios_template_backup=ios_template_backup,
+            ios_carousel_content=ios_carousel_content,
+            web_redirect_url=web_redirect_url,
+            web_image_url=web_image_url,
+            web_auto_dismiss_notification=web_auto_dismiss_notification,
+            web_buttons=web_buttons,
+            web_advanced=web_advanced,
+            web_icon_image_type=web_icon_image_type,
+            web_icon_url=web_icon_url,
+            web_push_content_override=web_push_content_override,
+            tags=tags,
+            team=team,
+            business_event=business_event,
+            send_to_triggered_platform_only=send_to_triggered_platform_only,
+            broadcast_live_activity_id=broadcast_live_activity_id,
+            geofences=geofences,
+            locales=locales,
+            variation_details=variation_details,
+            personalization_details=personalization_details,
+            identifier_type=identifier_type,
+            locale_name=locale_name,
+            variation=variation,
+            campaign_content_override=campaign_content_override,
+        )
+
+    @mcp.tool()
+    def get_personalized_preview(
+        channel: str,
+        personalization_details: dict,
+        payload: Optional[dict] = None,
+        custom_template_data: Optional[dict] = None,
+        user_details: Optional[dict] = None,
+    ) -> dict:
+        """Get a personalized preview with all {{UserAttribute[...]}} and {{EventAttribute[...]}} placeholders resolved.
+
+        channel: EMAIL, PUSH, or SMS.
+        personalization_details: Dict with user_attributes, event_attributes, and/or event_name.
+          event_name (str) is required when event_attributes are provided (event-triggered personalization).
+          Example (user attrs): {"user_attributes": {"First Name": "Alice"}}
+          Example (event attrs): {"event_name": "App Opened", "event_attributes": {"App_Version": "1.0"}}
+        payload: Dict of content fields with placeholder strings to render.
+          Example: {"subject": "Hello {{UserAttribute['First Name']}}", "body": "..."}
+          All Jinja-style personalization expressions supported by MoEngage are passed through:
+          - Content blocks: {{ContentBlock['block_name']}}
+          - Product sets: {% if ProductSet.set_name %}...{% endif %}
+          - Content API references: {{Content['api_name'].field}}
+        custom_template_data: Use an existing template instead of inline payload.
+          Requires both template_id and version.
+          Example: {"template_id": "tmpl-abc", "version": "v1.0"}
+        user_details: Optional identifier to resolve personalization against an actual
+          MoEngage user profile. Requires both fields: {"identifier": "ID", "identifier_value": "USER_12345"}.
+
+        Provide either payload OR custom_template_data — not both, not neither.
+
+        Rate limit: 10,000/min.
+
+        Returns: {success: true, personalized_content: {payload: {...}}} on success.
+                 {success: false, error, status_code, api_response} on API error.
+                 {success: false, error: str} on validation failure (missing fields, invalid args).
+        """
+        from moengage_mcp.campaigns.tool_impl.personalized_preview import (
+            get_personalized_preview as _impl,
+        )
+
+        return _impl(
+            channel=channel,
+            personalization_details=personalization_details,
+            payload=payload,
+            custom_template_data=custom_template_data,
+            user_details=user_details,
+        )
+
+    @mcp.tool()
+    def get_campaign_stats(
+        start_date: str,
+        end_date: str,
+        attribution_type: str,
+        metric_type: str,
+        campaign_ids: Optional[List[str]] = None,
+        offset: int = 0,
+        limit: int = 10,
+    ) -> dict:
+        """⚠ UNAVAILABLE: The Campaign Stats API has been disabled on MoEngage's side.
+        This tool is currently non-functional. Do not use until further notice.
+
+        Get performance statistics for campaigns from MoEngage.
+
+        Both start_date and end_date are required — the MoEngage stats API has
+        no lifetime summary mode. Max date range is 30 days.
+
+        start_date: Start of the stats window in YYYY-MM-DD format (required).
+        end_date: End of the stats window in YYYY-MM-DD format (required).
+                  Must be within 30 days of start_date.
+        attribution_type: Conversion attribution model (required). One of:
+                          VIEW_THROUGH, CLICK_THROUGH, IN_SESSION,
+                          TOTAL_CONVERSIONS, CLICK_CONVERSIONS.
+        metric_type: Counting mode (required) — TOTAL or UNIQUE.
+        campaign_ids: Optional list of campaign IDs to filter (max 10 per call).
+                      Omit to get stats for all campaigns in the date range.
+        offset: Pagination offset (0-indexed). Default 0.
+        limit: Results per page, max 10. Default 10.
+
+        Per-campaign stats include:
+        - performance_stats: sent, delivered, opened, clicked, ctr, open_rate, etc.
+        - delivery_funnel: reachable_users_in_segment, after_fc, after_dup, etc.
+        - conversion_goal_stats: conversions, cvr, uplift, revenue, ARPU per goal
+        - failure_breakdown: categorized delivery failures
+
+        Pagination: offset (0-indexed) + limit (max 10). Uses total_pages from
+        the API (accurate, unlike heuristic in search/meta).
+
+        Rate limit for this endpoint: 100 requests/minute (separate from the
+        5/min limit on campaign create/update operations).
+
+        Returns: {success: true, response_id, total_campaigns, current_page,
+                  total_pages, data: {campaign_id: [{platforms: {...}}]}}
+                 {success: false, error: str} on validation error (e.g. >10 campaign_ids).
+                 {success: false, error, status_code, api_response} on API error.
+        """
+        from moengage_mcp.campaigns.tool_impl.stats import get_campaign_stats as _impl
+
+        return _impl(
+            start_date=start_date,
+            end_date=end_date,
+            attribution_type=attribution_type,
+            metric_type=metric_type,
+            campaign_ids=campaign_ids,
+            offset=offset,
+            limit=limit,
+        )
