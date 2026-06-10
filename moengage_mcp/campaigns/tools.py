@@ -7,6 +7,7 @@ Phase 2-4 populate this module with campaign tool registrations.
 Phase 5 uncomments the registration call in server.py.
 """
 
+import os
 from typing import Optional, List
 
 
@@ -417,6 +418,7 @@ def register(mcp) -> None:
         limit: int = 10,
         include_child_campaigns: bool = False,
         include_archive_campaigns: bool = False,
+        include_content: bool = False,
     ) -> dict:
         """Search MoEngage campaigns with optional filters and pagination.
 
@@ -437,6 +439,9 @@ def register(mcp) -> None:
         limit: Results per page, 1–15 (default: 10)
         include_child_campaigns: Include child campaign executions in results (default: false)
         include_archive_campaigns: Include archived campaigns in results (default: false)
+        include_content: Include raw email html_content in results (default: false).
+            By default html_content (10-20KB per email campaign) is replaced with a
+            html_content_bytes size metric. Set true only when you need the actual HTML.
 
         Date range: created_date_from and created_date_to must both be provided together.
 
@@ -445,12 +450,13 @@ def register(mcp) -> None:
         Pagination: page (1-indexed) + limit (max 15). has_more is heuristic
         (count == limit) — may false-positive on exact multiples of limit.
 
-        Note: Returns full raw campaign objects from the API — no field curation.
-        Additional fields beyond the basics include: flow_id, flow_name, parent_id,
-        basic_details.name, basic_details.tags, scheduling_details, among others.
+        Note: Returns full raw campaign objects from the API (minus html_content unless
+        include_content=true). Additional fields beyond the basics include: flow_id,
+        flow_name, parent_id, basic_details.name, basic_details.tags, scheduling_details.
 
-        Field name differences vs get_campaign_meta: status vs campaign_status,
-        basic_details.name vs campaign_name, parent_id vs parent_campaign_id.
+        Canonical aliases for parity with get_campaign_meta are added to every result:
+        campaign_name (= basic_details.name), campaign_status (= status),
+        parent_campaign_id (= parent_id). Originals are kept.
 
         Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
                  {success: false, error, status_code, api_response} on API error.
@@ -471,6 +477,7 @@ def register(mcp) -> None:
             limit=limit,
             include_child_campaigns=include_child_campaigns,
             include_archive_campaigns=include_archive_campaigns,
+            include_content=include_content,
         )
 
     @mcp.tool()
@@ -515,8 +522,8 @@ def register(mcp) -> None:
 
         Additional fields in response: campaign_team, platform array, among others.
 
-        Field name differences vs search_campaigns: campaign_status vs status,
-        campaign_name vs basic_details.name, parent_campaign_id vs parent_id.
+        Field names here (campaign_name, campaign_status, parent_campaign_id) are the
+        canonical shape — search_campaigns results carry the same names as added aliases.
 
         Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
                  Each campaign may include: total_child_campaigns (periodic parents),
@@ -1406,6 +1413,12 @@ def register(mcp) -> None:
             user_details=user_details,
         )
 
+    # The Campaign Stats API is currently disabled on MoEngage's side. The tool is
+    # hidden by default so it doesn't cost context or invite doomed calls; set
+    # MOENGAGE_ENABLE_STATS=true to register it once MoEngage re-enables the API.
+    if os.getenv("MOENGAGE_ENABLE_STATS", "").lower() not in ("1", "true", "yes"):
+        return
+
     @mcp.tool()
     def get_campaign_stats(
         start_date: str,
@@ -1416,10 +1429,7 @@ def register(mcp) -> None:
         offset: int = 0,
         limit: int = 10,
     ) -> dict:
-        """⚠ UNAVAILABLE: The Campaign Stats API has been disabled on MoEngage's side.
-        This tool is currently non-functional. Do not use until further notice.
-
-        Get performance statistics for campaigns from MoEngage.
+        """Get performance statistics for campaigns from MoEngage.
 
         Both start_date and end_date are required — the MoEngage stats API has
         no lifetime summary mode. Max date range is 30 days.

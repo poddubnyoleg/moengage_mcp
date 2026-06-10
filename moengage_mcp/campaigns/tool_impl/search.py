@@ -15,6 +15,42 @@ _VALID_DELIVERY_TYPES = {
 _VALID_STATUSES = {"ACTIVE", "SCHEDULED", "PAUSED", "SENT", "STOPPED", "ARCHIVED"}
 
 
+def _strip_html_content(obj):
+    """Recursively replace html_content string values with a html_content_bytes size metric.
+
+    Email campaign objects embed the full rendered HTML (10-20KB each) under
+    campaign_content.content.email.html_content — and locale/variation-keyed
+    paths for multi-locale campaigns. Walking the whole object catches every shape.
+    """
+    if isinstance(obj, dict):
+        out = {}
+        for key, value in obj.items():
+            if key == "html_content" and isinstance(value, str):
+                out["html_content_bytes"] = len(value.encode("utf-8"))
+            else:
+                out[key] = _strip_html_content(value)
+        return out
+    if isinstance(obj, list):
+        return [_strip_html_content(item) for item in obj]
+    return obj
+
+
+def _add_canonical_aliases(campaign: dict) -> dict:
+    """Add get_campaign_meta-style field aliases so both endpoints expose one canonical shape.
+
+    Originals are kept — aliases are additive: campaign_name (from basic_details.name),
+    campaign_status (from status), parent_campaign_id (from parent_id).
+    """
+    basic = campaign.get("basic_details")
+    if isinstance(basic, dict) and "name" in basic:
+        campaign.setdefault("campaign_name", basic["name"])
+    if "status" in campaign:
+        campaign.setdefault("campaign_status", campaign["status"])
+    if "parent_id" in campaign:
+        campaign.setdefault("parent_campaign_id", campaign["parent_id"])
+    return campaign
+
+
 def search_campaigns(
     channels: Optional[List[str]] = None,
     delivery_type: Optional[List[str]] = None,
@@ -29,11 +65,13 @@ def search_campaigns(
     limit: int = 10,
     include_child_campaigns: bool = False,
     include_archive_campaigns: bool = False,
+    include_content: bool = False,
 ) -> dict:
     """Search MoEngage campaigns with optional filters and pagination.
 
     Returns {success, campaigns, page, limit, has_more} on success.
-    campaigns: Raw campaign objects from MoEngage API — full CampaignDetailsResponse shape.
+    campaigns: Raw campaign objects from MoEngage API — full CampaignDetailsResponse shape,
+    except html_content (replaced by html_content_bytes unless include_content=True).
     Zero results is not an error — returns empty campaigns list with has_more: false.
 
     Args:
@@ -51,6 +89,9 @@ def search_campaigns(
         limit: Results per page (capped at 15).
         include_child_campaigns: Include child executions in results.
         include_archive_campaigns: Include archived campaigns in results.
+        include_content: Include raw email html_content in results (default False —
+            html_content is replaced with a html_content_bytes size metric to keep
+            responses compact; 10-20KB of HTML per email campaign otherwise).
 
     Returns:
         On success: {success: True, campaigns: [...], page: int, limit: int, has_more: bool}
@@ -58,13 +99,12 @@ def search_campaigns(
 
     Response field names (search endpoint):
         Key fields per campaign object: campaign_id, channel, campaign_delivery_type,
-        status, basic_details.name.
+        status, basic_details.name. Canonical aliases campaign_name, campaign_status,
+        and parent_campaign_id are added to every result for parity with get_campaign_meta
+        (originals kept).
 
     ⚠ Casing: status and campaign_delivery_type values are **title-case** in the response
         (e.g. "Sent", "Active", "One Time"), NOT the uppercase used in filter params.
-
-    ⚠ Field names differ from get_campaign_meta: search returns `status` / `basic_details.name`,
-        while meta returns `campaign_status` / `campaign_name`.
     """
     # Validate and normalize enum inputs
     if channels:
@@ -146,6 +186,10 @@ def search_campaigns(
     raw = result["response"]
     # API returns a list of campaign objects directly or wrapped — handle both shapes
     raw_list = raw if isinstance(raw, list) else (raw.get("campaigns") or [] if isinstance(raw, dict) else [])
+
+    if not include_content:
+        raw_list = [_strip_html_content(c) for c in raw_list]
+    raw_list = [_add_canonical_aliases(c) for c in raw_list]
 
     return {
         "success": True,

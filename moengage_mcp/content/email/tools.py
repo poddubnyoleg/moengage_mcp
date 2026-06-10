@@ -12,13 +12,31 @@ def register(mcp) -> None:
 
     @mcp.tool()
     def build_email_template(
-        title: str, components: list[dict[str, Any]], debug: bool = False
+        title: str,
+        components: list[dict[str, Any]],
+        debug: bool = False,
+        autofix: bool = False,
     ) -> dict:
         """Build and validate email template, returning structured preview (NO HTML).
 
-        Each component is a dict with a "type" key and component-specific parameters.
-        Component types: header, title, text, button, spacer, divider, image,
-        disclaimer, footer, jinja_block.
+        Each component is a dict with a "type" key and component-specific fields:
+        - header: image_url (alias: logo_url), link_url — both required
+        - title: text (required), level (1|2, default 1), align (default "left")
+        - text: text (required), size ("default"|"small")
+        - button: text, link (aliases: url, href) — both required; align (default "left")
+        - spacer: height (px, default 16)
+        - divider: no fields
+        - image: image_url (aliases: url, src), link_url — both required
+        - disclaimer: no fields (standard legal block)
+        - footer: no fields (standard social + legal links block)
+        - jinja_block: jinja_code (required; at most one per template, must be first)
+
+        Layout rules enforced by validation: header, disclaimer, and footer are
+        mandatory; buttons need a 16px spacer before and after; disclaimers need
+        20px spacers. autofix=True repairs these mechanically (inserts isolation
+        spacers, appends missing disclaimer/footer, merges double spacers) and
+        reports what it did under autofix_applied — only a missing header cannot
+        be autofixed.
 
         Returns a rich structured preview with:
         - structure: Ordered list of components with content previews
@@ -32,7 +50,7 @@ def register(mcp) -> None:
         """
         from moengage_mcp.content.email.tool_impl.build import build_email_template as _impl
 
-        return _impl(title, components, debug)
+        return _impl(title, components, debug, autofix)
 
     @mcp.tool()
     def publish_template(

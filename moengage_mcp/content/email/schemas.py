@@ -2,12 +2,12 @@
 
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 
 
 class HeaderComponent(BaseModel):
     type: Literal["header"] = "header"
-    image_url: str
+    image_url: str = Field(validation_alias=AliasChoices("image_url", "logo_url"))
     link_url: str
 
 
@@ -27,7 +27,7 @@ class TextComponent(BaseModel):
 class ButtonComponent(BaseModel):
     type: Literal["button"] = "button"
     text: str
-    link: str
+    link: str = Field(validation_alias=AliasChoices("link", "url", "href"))
     align: str = "left"
 
 
@@ -42,7 +42,7 @@ class DividerComponent(BaseModel):
 
 class ImageComponent(BaseModel):
     type: Literal["image"] = "image"
-    image_url: str
+    image_url: str = Field(validation_alias=AliasChoices("image_url", "url", "src"))
     link_url: str
 
 

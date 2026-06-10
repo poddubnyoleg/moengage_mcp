@@ -1,7 +1,12 @@
 """compare_templates implementation — structured diff of two templates' text content."""
 
 from moengage_mcp.content.email.tool_impl import _api
-from moengage_mcp.content.email.html_cache import cache_html, get_cached_html
+from moengage_mcp.content.email.html_cache import (
+    cache_html,
+    cache_meta,
+    get_cached_html,
+    get_cached_meta,
+)
 
 
 def compare_templates(
@@ -22,7 +27,7 @@ def compare_templates(
     def _fetch_html(ext_id: str):
         html = get_cached_html(ext_id)
         if html:
-            return html, {}
+            return html, get_cached_meta(ext_id) or {}
         result = _api.search(external_template_id=ext_id, include_html=True, entries=1)
         if not result.get("success") or not result.get("templates"):
             return None, {"error": f"Template {ext_id} not found"}
@@ -30,13 +35,14 @@ def compare_templates(
         basic = t.get("basic_details") or {}
         tmeta = t.get("meta_info") or {}
         h = basic.get("email_content", "")
-        if h:
-            cache_html(ext_id, h)
         meta = {
             "name": tmeta.get("template_name") or t.get("template_name"),
             "subject": basic.get("subject") or t.get("subject"),
             "version": tmeta.get("template_version") or t.get("template_version"),
         }
+        if h:
+            cache_html(ext_id, h)
+            cache_meta(ext_id, meta)
         return h, meta
 
     html_a, meta_a = _fetch_html(template_a_id)

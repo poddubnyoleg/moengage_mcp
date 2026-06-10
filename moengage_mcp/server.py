@@ -20,7 +20,7 @@ from fastmcp import FastMCP
 mcp = FastMCP(
     name="MoEngage MCP",
     instructions="Campaign and email-template tools for the MoEngage marketing platform",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 # ── Content: Email Templates ──────────────────────────────────────────────────

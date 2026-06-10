@@ -1,7 +1,7 @@
 """analyze_template implementation — fetch template HTML and parse into content map."""
 
 from moengage_mcp.content.email.tool_impl import _api
-from moengage_mcp.content.email.html_cache import cache_html, get_cached_html
+from moengage_mcp.content.email.html_cache import cache_html, cache_meta
 
 
 def analyze_template(
@@ -50,6 +50,14 @@ def analyze_template(
 
     if ext_id:
         cache_html(ext_id, html)
+        cache_meta(
+            ext_id,
+            {
+                "name": meta.get("template_name") or template.get("template_name"),
+                "subject": basic.get("subject") or template.get("subject"),
+                "version": meta.get("template_version") or template.get("template_version"),
+            },
+        )
 
     analyzer = HtmlAnalyzer()
     analysis = analyzer.parse(html)

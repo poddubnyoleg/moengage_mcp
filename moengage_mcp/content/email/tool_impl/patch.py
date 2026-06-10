@@ -3,7 +3,7 @@
 from typing import Optional
 
 from moengage_mcp.content.email.tool_impl import _api
-from moengage_mcp.content.email.html_cache import cache_html, get_cached_html
+from moengage_mcp.content.email.html_cache import cache_html, cache_meta, get_cached_html
 
 
 def patch_template_text(
@@ -59,6 +59,14 @@ def patch_template_text(
         if not html:
             return {"success": False, "error": "Template has no HTML content"}
         cache_html(external_template_id, html)
+    cache_meta(
+        external_template_id,
+        {
+            "name": template_meta["template_name"],
+            "subject": template_meta["subject"],
+            "version": meta.get("template_version") or template.get("template_version"),
+        },
+    )
 
     analyzer = HtmlAnalyzer()
     analysis = analyzer.parse(html)

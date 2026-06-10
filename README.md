@@ -16,11 +16,11 @@ official server does not expose.
 
 | Tool | Mutates | Purpose |
 |---|---|---|
-| `search_campaigns` | no | Search/filter campaigns; returns config **including the full targeting filter tree** (`segmentation_details`) |
+| `search_campaigns` | no | Search/filter campaigns; returns config **including the full targeting filter tree** (`segmentation_details`). Email `html_content` is replaced with a byte count unless `include_content=true` |
 | `get_campaign_meta` | no | Thin identity view: status, channel, delivery type, team, tags, dates (no targeting) |
 | `get_child_executions` | no | Individual runs of a recurring (periodic) campaign |
 | `get_personalized_preview` | no | Render campaign content with placeholders resolved for sample attributes |
-| `get_campaign_stats` | no | ⚠ Disabled upstream — MoEngage turned this endpoint off; kept for when it returns |
+| `get_campaign_stats` | no | ⚠ Disabled upstream — hidden unless `MOENGAGE_ENABLE_STATS=true`; re-enable when MoEngage turns the endpoint back on |
 | `create_campaign` | **yes** | Create a campaign |
 | `update_campaign` | **yes** | Update campaign config |
 | `change_campaign_status` | **yes** | Activate / pause / stop a campaign |
@@ -33,7 +33,7 @@ official server does not expose.
 | `search_templates` | no | Search templates with filters and pagination |
 | `analyze_template` | no | Parse template HTML into structured content nodes |
 | `compare_templates` | no | Structured diff of two templates |
-| `build_email_template` | no | Build + validate a template, return a structured preview (no publish) |
+| `build_email_template` | no | Build + validate a template, return a structured preview (no publish); `autofix=true` repairs mechanical layout issues (isolation spacers, missing disclaimer/footer) |
 | `get_server_info` | no | Data center + dashboard base URL |
 | `publish_template` | **yes** | Build + validate + publish to MoEngage |
 | `update_template` | **yes** | Update an existing template |
@@ -78,6 +78,7 @@ Environment variables (or a local `.env`, see `.env.example`):
 | `MOENGAGE_WORKSPACE_ID` | yes | Workspace (app) ID |
 | `MOENGAGE_DATA_CENTER` | yes | Regional DC, e.g. `02` for `dashboard-02.moengage.com` |
 | `MOENGAGE_FOOTER_CONFIG` | no | Brand links for the email footer component — inline JSON or a file path (schema in `footer.py`); without it the footer carries only an Unsubscribe link |
+| `MOENGAGE_ENABLE_STATS` | no | Set `true` to register `get_campaign_stats` (hidden by default while the upstream endpoint is disabled) |
 
 API errors (including 401 on rotated keys) come back as structured error dicts,
 so a consuming agent can report them instead of failing opaquely.

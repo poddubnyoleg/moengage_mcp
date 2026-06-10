@@ -3,7 +3,7 @@
 from typing import Optional
 
 from moengage_mcp.content.email.tool_impl import _api
-from moengage_mcp.content.email.html_cache import cache_html, get_cached_html
+from moengage_mcp.content.email.html_cache import cache_html, cache_meta, get_cached_html
 from moengage_mcp.content.email.rtl import apply_rtl
 
 
@@ -70,6 +70,16 @@ def localize_template(
         if not html:
             return {"success": False, "error": "Source template has no HTML content"}
         cache_html(source_external_template_id, html)
+        src_basic = template.get("basic_details") or {}
+        src_meta = template.get("meta_info") or {}
+        cache_meta(
+            source_external_template_id,
+            {
+                "name": src_meta.get("template_name") or template.get("template_name"),
+                "subject": src_basic.get("subject") or template.get("subject"),
+                "version": src_meta.get("template_version") or template.get("template_version"),
+            },
+        )
 
     from moengage_mcp.content.email.html_analyzer import HtmlAnalyzer
 

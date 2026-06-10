@@ -61,8 +61,8 @@ def get_campaign_meta(
     ⚠ Casing: campaign_status and campaign_delivery_type values are **title-case** in the response
         (e.g. "Sent", "Active", "One Time"), NOT the uppercase used in filter params.
 
-    ⚠ Field names differ from search_campaigns: meta returns `campaign_status` / `campaign_name`,
-        while search returns `status` / `basic_details.name`.
+    Field names here (campaign_name, campaign_status, parent_campaign_id) are the
+    canonical shape — search_campaigns results carry the same names as added aliases.
     """
     # Validate and normalize enum inputs
     if channels:
