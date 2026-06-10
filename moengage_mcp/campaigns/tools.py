@@ -439,9 +439,13 @@ def register(mcp) -> None:
         limit: Results per page, 1–15 (default: 10)
         include_child_campaigns: Include child campaign executions in results (default: false)
         include_archive_campaigns: Include archived campaigns in results (default: false)
-        include_content: Include raw email html_content in results (default: false).
-            By default html_content (10-20KB per email campaign) is replaced with a
-            html_content_bytes size metric. Set true only when you need the actual HTML.
+        include_content: Include full per-channel content in results (default: false).
+            By default heavy content is collapsed to keep responses compact: email
+            html_content (10-20KB per campaign) becomes a html_content_bytes size metric,
+            and multi-locale PUSH content keeps only the `default` locale block — the
+            other locales are dropped and reported via variations_stripped (count),
+            locales_stripped (names), and content_kept_locale. Set true to keep every
+            locale and the raw HTML.
 
         Date range: created_date_from and created_date_to must both be provided together.
 
@@ -450,8 +454,8 @@ def register(mcp) -> None:
         Pagination: page (1-indexed) + limit (max 15). has_more is heuristic
         (count == limit) — may false-positive on exact multiples of limit.
 
-        Note: Returns full raw campaign objects from the API (minus html_content unless
-        include_content=true). Additional fields beyond the basics include: flow_id,
+        Note: Returns full raw campaign objects from the API (minus collapsed content
+        unless include_content=true — see include_content above). Additional fields beyond the basics include: flow_id,
         flow_name, parent_id, basic_details.name, basic_details.tags, scheduling_details.
 
         Canonical aliases for parity with get_campaign_meta are added to every result:

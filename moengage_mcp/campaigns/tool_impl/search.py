@@ -35,6 +35,57 @@ def _strip_html_content(obj):
     return obj
 
 
+def _collapse_push_content(campaign):
+    """Collapse multi-locale PUSH content to a compact summary.
+
+    PUSH campaigns embed a full title/message/advanced/buttons block for every
+    locale × platform under campaign_content.content.{locale}.push.{android,ios}.
+    Eight locales × two platforms is common and runs ~10KB per campaign — the push
+    analogue of email html_content, but with no toggle until now. We keep the
+    `default` locale's block in full (or the first locale present if there is no
+    `default`), drop the remaining locales, and record `variations_stripped`
+    (count) + `locales_stripped` (names). The full `locales` list and
+    `variation_details` are preserved untouched. EMAIL content (content.email)
+    has no locale-keyed push shape and is left alone. Set include_content=True to
+    keep every locale.
+
+    Returns a shallow copy with a rewritten campaign_content; the input is not
+    mutated. Non-dict / unexpected shapes pass through unchanged.
+    """
+    if not isinstance(campaign, dict):
+        return campaign
+    cc = campaign.get("campaign_content")
+    if not isinstance(cc, dict):
+        return campaign
+    content = cc.get("content")
+    if not isinstance(content, dict):
+        return campaign
+    # Locale-keyed PUSH content only: each value is a dict carrying a "push" block.
+    # EMAIL uses content.email (no "push" key), so this list comes back empty for it.
+    push_locales = [k for k, v in content.items() if isinstance(v, dict) and "push" in v]
+    if len(push_locales) <= 1:
+        return campaign  # nothing to collapse (single-locale or non-push)
+
+    keep = "default" if "default" in push_locales else push_locales[0]
+    stripped = [k for k in push_locales if k != keep]
+
+    new_content = {keep: content[keep]}
+    # Preserve any non-push keys defensively (unexpected shapes shouldn't be dropped).
+    for k, v in content.items():
+        if k not in push_locales:
+            new_content[k] = v
+
+    new_cc = dict(cc)
+    new_cc["content"] = new_content
+    new_cc["variations_stripped"] = len(stripped)
+    new_cc["locales_stripped"] = stripped
+    new_cc["content_kept_locale"] = keep
+
+    new_campaign = dict(campaign)
+    new_campaign["campaign_content"] = new_cc
+    return new_campaign
+
+
 def _add_canonical_aliases(campaign: dict) -> dict:
     """Add get_campaign_meta-style field aliases so both endpoints expose one canonical shape.
 
@@ -71,7 +122,9 @@ def search_campaigns(
 
     Returns {success, campaigns, page, limit, has_more} on success.
     campaigns: Raw campaign objects from MoEngage API — full CampaignDetailsResponse shape,
-    except html_content (replaced by html_content_bytes unless include_content=True).
+    except heavy content (collapsed unless include_content=True): email html_content is
+    replaced by html_content_bytes, and multi-locale PUSH content keeps only the default
+    locale (others dropped, with variations_stripped/locales_stripped recorded).
     Zero results is not an error — returns empty campaigns list with has_more: false.
 
     Args:
@@ -89,9 +142,13 @@ def search_campaigns(
         limit: Results per page (capped at 15).
         include_child_campaigns: Include child executions in results.
         include_archive_campaigns: Include archived campaigns in results.
-        include_content: Include raw email html_content in results (default False —
-            html_content is replaced with a html_content_bytes size metric to keep
-            responses compact; 10-20KB of HTML per email campaign otherwise).
+        include_content: Include full per-channel content in results (default False).
+            When False, heavy content is collapsed to keep responses compact:
+            email html_content -> html_content_bytes size metric (10-20KB each otherwise);
+            multi-locale PUSH content -> only the `default` locale block is kept, the
+            other locales dropped and reported via variations_stripped (count),
+            locales_stripped (names), and content_kept_locale. Set True to keep every
+            locale and the raw HTML.
 
     Returns:
         On success: {success: True, campaigns: [...], page: int, limit: int, has_more: bool}
@@ -188,7 +245,7 @@ def search_campaigns(
     raw_list = raw if isinstance(raw, list) else (raw.get("campaigns") or [] if isinstance(raw, dict) else [])
 
     if not include_content:
-        raw_list = [_strip_html_content(c) for c in raw_list]
+        raw_list = [_strip_html_content(_collapse_push_content(c)) for c in raw_list]
     raw_list = [_add_canonical_aliases(c) for c in raw_list]
 
     return {
