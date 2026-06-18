@@ -419,6 +419,7 @@ def register(mcp) -> None:
         include_child_campaigns: bool = False,
         include_archive_campaigns: bool = False,
         include_content: bool = False,
+        summary: bool = False,
     ) -> dict:
         """Search MoEngage campaigns with optional filters and pagination.
 
@@ -446,6 +447,15 @@ def register(mcp) -> None:
             other locales are dropped and reported via variations_stripped (count),
             locales_stripped (names), and content_kept_locale. Set true to keep every
             locale and the raw HTML.
+        summary: Return a compact per-campaign projection instead of the full object
+            (default false). Keeps identity + lifecycle (campaign_id, campaign_name, channel,
+            campaign_delivery_type, campaign_status, tags, created_by/at, sent_time) plus a
+            one-line segment_summary / trigger_summary — the distinct attribute and action
+            names the targeting references — and drops content and the full
+            segmentation/trigger trees. Use this for listing/discovery across many campaigns:
+            a 15-result page stays well under the response token cap, whereas the full-object
+            default frequently overflows it. When you need the complete targeting tree for a
+            campaign, call again with summary=false. Takes precedence over include_content.
 
         Date range: created_date_from and created_date_to must both be provided together.
 
@@ -482,6 +492,7 @@ def register(mcp) -> None:
             include_child_campaigns=include_child_campaigns,
             include_archive_campaigns=include_archive_campaigns,
             include_content=include_content,
+            summary=summary,
         )
 
     @mcp.tool()

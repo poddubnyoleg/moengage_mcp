@@ -86,6 +86,77 @@ def _collapse_push_content(campaign):
     return new_campaign
 
 
+def _collect_filter_names(node, acc=None):
+    """Walk a MoEngage filter/trigger tree and collect the attribute/action names it references.
+
+    Targeting trees (segmentation_details.included_filters / excluded_filters,
+    trigger_condition.included_filters) nest groups of filters arbitrarily deep, each leaf
+    carrying a `name` (user/action attribute) or `action_name` (behavioral event). For a
+    one-line "who's targeted" summary we only need the distinct names, not the full tree.
+    Order-preserving, de-duplicated.
+    """
+    if acc is None:
+        acc = []
+    if isinstance(node, dict):
+        for key in ("action_name", "name"):
+            val = node.get(key)
+            if isinstance(val, str) and val and val not in acc:
+                acc.append(val)
+        for value in node.values():
+            _collect_filter_names(value, acc)
+    elif isinstance(node, list):
+        for item in node:
+            _collect_filter_names(item, acc)
+    return acc
+
+
+def _summarize_campaign(campaign: dict) -> dict:
+    """Project a campaign to a compact discovery shape (~a few hundred bytes).
+
+    Drops content, the full segmentation/trigger trees, scheduling internals, control-group
+    and conversion-goal blocks — the parts that make raw objects 4-10KB each and overflow
+    the tool-call token cap on a 15-result page. Keeps identity + lifecycle + tags, plus a
+    one-line segment_summary / trigger_summary listing the attribute/action names targeting
+    references (via _collect_filter_names). Use for listing/discovery; for the full targeting
+    tree call again with summary=False (the default).
+    """
+    if not isinstance(campaign, dict):
+        return campaign
+    basic = campaign.get("basic_details") or {}
+    out = {
+        "campaign_id": campaign.get("campaign_id"),
+        "campaign_name": campaign.get("campaign_name") or basic.get("name"),
+        "channel": campaign.get("channel"),
+        "campaign_delivery_type": campaign.get("campaign_delivery_type"),
+        "campaign_status": campaign.get("campaign_status") or campaign.get("status"),
+        "tags": basic.get("tags"),
+        "created_by": campaign.get("created_by"),
+        "created_at": campaign.get("created_at"),
+        "sent_time": campaign.get("sent_time"),
+    }
+    seg = campaign.get("segmentation_details")
+    if isinstance(seg, dict):
+        out["segment_summary"] = {
+            "is_all_user_campaign": seg.get("is_all_user_campaign"),
+            "custom_segment_id": seg.get("custom_segment_id"),
+            "included_attrs": _collect_filter_names(seg.get("included_filters")),
+            "excluded_attrs": _collect_filter_names(seg.get("excluded_filters")),
+        }
+    trig = campaign.get("trigger_condition")
+    if isinstance(trig, dict):
+        out["trigger_summary"] = {
+            "trigger_actions": _collect_filter_names(trig.get("included_filters")),
+            "trigger_delay_type": trig.get("trigger_delay_type"),
+            "trigger_delay_value": trig.get("trigger_delay_value"),
+            "trigger_relation": trig.get("trigger_relation"),
+        }
+    # Flow / parent linkage when the API populates it (often empty for standalone campaigns).
+    for key in ("flow_id", "flow_name", "parent_id", "parent_campaign_id"):
+        if campaign.get(key):
+            out[key] = campaign.get(key)
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def _add_canonical_aliases(campaign: dict) -> dict:
     """Add get_campaign_meta-style field aliases so both endpoints expose one canonical shape.
 
@@ -117,6 +188,7 @@ def search_campaigns(
     include_child_campaigns: bool = False,
     include_archive_campaigns: bool = False,
     include_content: bool = False,
+    summary: bool = False,
 ) -> dict:
     """Search MoEngage campaigns with optional filters and pagination.
 
@@ -149,6 +221,14 @@ def search_campaigns(
             other locales dropped and reported via variations_stripped (count),
             locales_stripped (names), and content_kept_locale. Set True to keep every
             locale and the raw HTML.
+        summary: Return a compact per-campaign projection instead of the full object
+            (default False). Keeps campaign_id, campaign_name, channel,
+            campaign_delivery_type, campaign_status, tags, created_by/at, sent_time, plus a
+            one-line segment_summary / trigger_summary (the attribute/action names targeting
+            references). Drops content and the full segmentation/trigger trees. Use for
+            listing/discovery across many campaigns — a 15-result page stays well under the
+            token cap; the full-object default can overflow it. For the complete targeting
+            tree, call again with summary=False. Takes precedence over include_content.
 
     Returns:
         On success: {success: True, campaigns: [...], page: int, limit: int, has_more: bool}
@@ -244,9 +324,13 @@ def search_campaigns(
     # API returns a list of campaign objects directly or wrapped — handle both shapes
     raw_list = raw if isinstance(raw, list) else (raw.get("campaigns") or [] if isinstance(raw, dict) else [])
 
-    if not include_content:
-        raw_list = [_strip_html_content(_collapse_push_content(c)) for c in raw_list]
     raw_list = [_add_canonical_aliases(c) for c in raw_list]
+    if summary:
+        # Compact projection: aliases first (so campaign_name/status resolve), then drop
+        # everything heavy. Skips the content collapse entirely — content is dropped here.
+        raw_list = [_summarize_campaign(c) for c in raw_list]
+    elif not include_content:
+        raw_list = [_strip_html_content(_collapse_push_content(c)) for c in raw_list]
 
     return {
         "success": True,
