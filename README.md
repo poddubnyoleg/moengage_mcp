@@ -83,6 +83,7 @@ Environment variables (or a local `.env`, see `.env.example`):
 | Variable | Required | Description |
 |---|---|---|
 | `MOENGAGE_API_KEY` | yes | Campaign/Content API key (dashboard → Settings → APIs) |
+| `MOENGAGE_DATA_API_KEY` | for segments | Data API key (dashboard → Settings → APIs → Data) — the segment tools authenticate against MoEngage's Data API family, which rejects the campaign key with a 401 `APP_SECRET key mismatch`. Falls back to `MOENGAGE_API_KEY` |
 | `MOENGAGE_WORKSPACE_ID` | yes | Workspace (app) ID |
 | `MOENGAGE_DATA_CENTER` | yes | Regional DC, e.g. `02` for `dashboard-02.moengage.com` |
 | `MOENGAGE_FOOTER_CONFIG` | no | Brand links for the email footer component — inline JSON or a file path (schema in `footer.py`); without it the footer carries only an Unsubscribe link |

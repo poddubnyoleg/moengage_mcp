@@ -8,10 +8,14 @@ Endpoints (official docs, moengage.com/docs/api):
     PATCH /v2/custom-segments/archive    — archive (deferred deletion: purged ~30d later)
     PATCH /v2/custom-segments/unarchive  — restore an archived segment
 
-Auth: Basic (workspace_id:api_key) + MOE-APPKEY header — same Data API key
-family as the campaigns API. Note the version split: CRUD is v3, archive is v2.
+Auth: Basic (workspace_id:api_key) + MOE-APPKEY header, but with the workspace's
+DATA API key — segments are MoEngage's Data API family, and the campaign/template
+key gets a 401 "APP_SECRET key mismatch" here (verified live). The key lives in
+the dashboard under Settings → Account → APIs → Data. Note the version split:
+CRUD is v3, archive is v2.
 """
 
+import os
 from typing import Optional
 
 from moengage_mcp.shared.moengage_client import MoEngageClient
@@ -40,7 +44,9 @@ class SegmentAPI(MoEngageClient):
         then overrides base_url to the host root and injects the MOE-APPKEY header.
 
         Args:
-            api_key: MoEngage API key (loads from MOENGAGE_API_KEY env var if not provided)
+            api_key: MoEngage DATA API key (loads from MOENGAGE_DATA_API_KEY env var
+                if not provided, then falls back to MOENGAGE_API_KEY — the fallback
+                only works on workspaces where the two keys are identical)
             workspace_id: Workspace ID (loads from MOENGAGE_WORKSPACE_ID env var if not provided)
             data_center: Data center code (loads from MOENGAGE_DATA_CENTER env var, defaults to "02")
 
@@ -48,7 +54,7 @@ class SegmentAPI(MoEngageClient):
             ValueError: If API key or workspace ID are missing
         """
         super().__init__(
-            api_key=api_key,
+            api_key=api_key or os.getenv("MOENGAGE_DATA_API_KEY"),
             workspace_id=workspace_id,
             data_center=data_center,
         )
