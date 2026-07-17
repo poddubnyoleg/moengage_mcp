@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "moengage-mcp"
-version = "0.2.2"
+version = "0.3.0"
 description = "Model Context Protocol (MCP) server for the MoEngage marketing platform — campaign and email-template tools"
 readme = "README.md"
 license = "MIT"

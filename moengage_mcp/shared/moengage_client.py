@@ -113,8 +113,8 @@ class MoEngageClient:
             else:
                 return {"success": False, "error": f"Unsupported method: {method}"}
 
-            # Check for successful response
-            if response.status_code in (200, 201, 204):
+            # Check for successful response (202 = accepted, e.g. segment archive)
+            if response.status_code in (200, 201, 202, 204):
                 body = response.json() if response.content else {}
                 return {
                     "success": True,

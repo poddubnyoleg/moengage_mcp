@@ -20,7 +20,7 @@ from fastmcp import FastMCP
 mcp = FastMCP(
     name="MoEngage MCP",
     instructions="Campaign and email-template tools for the MoEngage marketing platform",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 # ── Content: Email Templates ──────────────────────────────────────────────────
@@ -32,6 +32,11 @@ reg_email_tools(mcp)
 from moengage_mcp.campaigns.tools import register as reg_campaign_tools
 
 reg_campaign_tools(mcp)
+
+# ── Custom Segments ───────────────────────────────────────────────────────────
+from moengage_mcp.segments.tools import register as reg_segment_tools
+
+reg_segment_tools(mcp)
 
 
 def main() -> None:

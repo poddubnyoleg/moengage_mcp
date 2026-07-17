@@ -26,6 +26,14 @@ official server does not expose.
 | `change_campaign_status` | **yes** | Activate / pause / stop a campaign |
 | `test_campaign` | **yes** | Send a real test push/email to named recipients |
 
+### Custom segments (3)
+
+| Tool | Mutates | Purpose |
+|---|---|---|
+| `create_custom_segment` | **yes** | Create a filter segment — event shortcut ("executed X ≥N times in last D days") or full filter tree. Segment user counts are dashboard-only (no API exposes them) |
+| `get_custom_segment` | no | Get one segment's definition by id, or list all custom segments |
+| `archive_custom_segment` | **yes** | Archive (deferred delete, ~30d purge) or restore a segment |
+
 ### Email templates (9)
 
 | Tool | Mutates | Purpose |
