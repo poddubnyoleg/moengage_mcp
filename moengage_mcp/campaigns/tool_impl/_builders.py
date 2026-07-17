@@ -368,8 +368,14 @@ def build_scheduling_details(
     periodic_details: Optional[dict] = None,
     bts_details: Optional[dict] = None,
     user_timezone_details: Optional[dict] = None,
+    include_expiry: bool = False,
 ) -> tuple:
     """Build scheduling_details from flat params.
+
+    include_expiry: emit end_time as expiry_time. False on create (expiry is not
+        accepted there — MoEngage manages it). True on update, where the API
+        DEMANDS expiry_time whenever scheduling_details carries start_time
+        (400 "expiry_time value is required but value is passed empty").
 
     Returns:
         (sched_dict, error_string_or_None)
@@ -382,8 +388,8 @@ def build_scheduling_details(
         sched["delivery_type"] = dt_upper
     if start_time is not None:
         sched["start_time"] = start_time
-    # Note: expiry_time is NOT accepted in scheduling_details for create.
-    # Campaign expiry is managed separately by MoEngage.
+    if include_expiry and end_time is not None:
+        sched["expiry_time"] = end_time
     if periodic_details is not None:
         sched["periodic_details"] = periodic_details
     if bts_details is not None:
@@ -412,20 +418,72 @@ def build_connector(
 # Segmentation builder
 # ---------------------------------------------------------------------------
 
+def _resolve_segment_name(segment_id: str) -> tuple:
+    """Resolve a custom segment's name from its id via the Segments Data API.
+
+    The campaign segmentation validator needs BOTH id and name in a
+    custom_segments filter; the name is not derivable from the id offline.
+
+    Returns (name_or_None, error_string_or_None).
+    """
+    _override_hint = (
+        "Pass a full segmentation_details override with both 'id' and 'name' in "
+        "the custom_segments filter instead."
+    )
+    try:
+        from moengage_mcp.segments.segment_api import SegmentAPI
+
+        result = SegmentAPI().get(segment_id)
+    except Exception as e:
+        # Missing MOENGAGE_DATA_API_KEY, bad workspace, network, etc.
+        return None, (
+            f"Cannot resolve name for segment '{segment_id}' ({e}). {_override_hint}"
+        )
+    if not result.get("success"):
+        return None, (
+            f"Cannot resolve name for segment '{segment_id}': "
+            f"{result.get('error', 'not found')}. {_override_hint}"
+        )
+    body = result.get("response") or {}
+    data = body.get("data") if isinstance(body.get("data"), dict) else body
+    name = data.get("name") if isinstance(data, dict) else None
+    if not name:
+        return None, (
+            f"Segment '{segment_id}' resolved but carries no name. {_override_hint}"
+        )
+    return name, None
+
+
 def build_segmentation(
     is_all_user_campaign: Optional[bool] = None,
     custom_segment_id: Optional[str] = None,
-) -> dict:
-    """Build segmentation_details from shortcuts."""
+) -> tuple:
+    """Build segmentation_details from shortcuts.
+
+    The custom_segments filter needs BOTH id and name — the campaign validator
+    400s ("Segmentation validator is failing") on an id-only filter — so the name
+    is resolved live via the Segments Data API.
+
+    Returns:
+        (seg_dict_or_None, error_string_or_None)
+    """
     if custom_segment_id is not None:
+        name, err = _resolve_segment_name(custom_segment_id)
+        if err:
+            return None, err
         return {
             "is_all_user_campaign": False,
             "included_filters": {
                 "filter_operator": "and",
-                "filters": [{"filter_type": "custom_segments", "id": custom_segment_id}],
+                "filters": [{
+                    "filter_type": "custom_segments",
+                    "id": custom_segment_id,
+                    "name": name,
+                }],
             },
-        }
-    return {"is_all_user_campaign": is_all_user_campaign if is_all_user_campaign is not None else True}
+            "excluded_filters": {},
+        }, None
+    return {"is_all_user_campaign": is_all_user_campaign if is_all_user_campaign is not None else True}, None
 
 
 # ---------------------------------------------------------------------------

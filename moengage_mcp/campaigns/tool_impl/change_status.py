@@ -23,6 +23,11 @@ def change_campaign_status(
                   campaign is already Active or has passed that state.
             PAUSE/RESUME: Valid for Email and Push campaigns with delivery types PERIODIC,
                           EVENT_TRIGGERED, DEVICE_TRIGGERED, or LOCATION_TRIGGERED.
+                  PAUSE caveat (verified live): for EVENT/DEVICE/LOCATION_TRIGGERED
+                  campaigns that have not yet reached start_time, PAUSE returns success
+                  but does NOT take effect — the campaign stays Scheduled and arms at
+                  start_time anyway. To hold such a campaign, move start_time into the
+                  future via update_campaign. PERIODIC pauses correctly pre-start.
         campaign_ids: List of campaign IDs to act on — must contain 1 to 10 IDs.
 
     Returns:

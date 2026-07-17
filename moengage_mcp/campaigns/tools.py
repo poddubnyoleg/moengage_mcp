@@ -242,7 +242,10 @@ def register(mcp) -> None:
         --- SCHEDULING ---
         scheduling_delivery_type: AT_FIXED_TIME, ASAP, SEND_IN_BTS, or SEND_IN_USER_TIMEZONE.
         start_time: ISO 8601 start datetime.
-        end_time: ISO 8601 expiry datetime.
+        end_time: ISO 8601 expiry datetime. On create the flat param is NOT sent
+            (MoEngage manages expiry) — to set expiry at create time pass a
+            scheduling_details override with expiry_time. Contrast update_campaign,
+            where changing start_time REQUIRES expiry_time (end_time is sent there).
         periodic_details: Periodic scheduling config dict (PERIODIC campaigns).
         bts_details: Best-time-to-send config dict (SEND_IN_BTS).
         user_timezone_details: User timezone config dict (SEND_IN_USER_TIMEZONE).
@@ -254,6 +257,9 @@ def register(mcp) -> None:
         --- SEGMENTATION SHORTCUTS (defaults to all users) ---
         is_all_user_campaign: Target all users (default: True).
         custom_segment_id: Target a specific segment (sets is_all_user_campaign=False).
+            The validator needs both id and name in the filter, so the name is resolved
+            live via the Segments Data API; if that fails, pass a full
+            segmentation_details override with both id and name.
 
         --- UTM ---
         utm_source: UTM source parameter.
@@ -300,7 +306,11 @@ def register(mcp) -> None:
             no resumable hold for ONE_TIME or broadcast types — the call is
             refused up-front rather than leaving an armed campaign). If the pause
             itself fails after retry, the response carries paused=false plus a
-            warning that the campaign WILL ARM.
+            warning that the campaign WILL ARM. Caveat (verified live): for
+            EVENT/DEVICE/LOCATION_TRIGGERED campaigns not yet at start_time the pause
+            is a no-op — the API returns success but the campaign stays Scheduled and
+            arms at start_time anyway; the response carries a pause_warning saying so.
+            To truly hold it, set start_time in the future. PERIODIC pauses correctly.
 
         Gotchas (validated live): tags are a closed catalog — unknown tags 400
         ("Wrong tag names"); reuse tags seen in search_campaigns. segmentation_details
@@ -776,6 +786,19 @@ def register(mcp) -> None:
             scheduling_details.delivery_type, scheduling_details.start_time blocked.
           - SCHEDULED: scheduling_details.delivery_type blocked.
 
+        Validator behaviors (verified live — the API validates each provided
+        sub-object wholesale, sequentially, not just the field you changed):
+          - Any push-content param auto-attaches basic_details, which the API then
+            requires to contain name AND team (team may be the empty string ""). When
+            touching push content, also pass campaign_name plus a full basic_details
+            override so the auto-attached basic_details validates.
+          - delivery_controls.campaign_throttle_rpm is REJECTED for EVENT_TRIGGERED but
+            MANDATORY for PERIODIC.
+          - delivery_controls.minimum_delay_between_two_notification_in_hour is
+            event/device-triggered-only (reject elsewhere).
+          - custom_segment_id is resolved to {id, name} via the Segments Data API; if
+            resolution fails, pass a full segmentation_details override with both.
+
         --- REQUIRED ---
         campaign_id: Campaign to update.
         updated_by: Updater email address (must contain @).
@@ -875,8 +898,13 @@ def register(mcp) -> None:
 
         --- SCHEDULING (sends scheduling_details when any param set) ---
         scheduling_delivery_type: AT_FIXED_TIME, ASAP, SEND_IN_BTS, SEND_IN_USER_TIMEZONE.
-        start_time: ISO 8601 start datetime. Blocked for ACTIVE campaigns.
-        end_time: ISO 8601 expiry datetime.
+        start_time: ISO 8601 start datetime. Blocked for ACTIVE campaigns. On update,
+            changing start_time REQUIRES expiry_time in the same scheduling_details
+            (API 400 "expiry_time value is required" otherwise) — pass end_time alongside
+            start_time, or a scheduling_details override carrying both start_time and
+            expiry_time.
+        end_time: ISO 8601 expiry datetime. On update it is emitted as expiry_time
+            (mandatory whenever start_time is being changed).
         periodic_details: Periodic scheduling config dict.
         bts_details: Best-time-to-send config dict.
         user_timezone_details: User timezone config dict.
@@ -1048,6 +1076,11 @@ def register(mcp) -> None:
               is already Active or has passed that state.
         PAUSE/RESUME: Valid for Email and Push campaigns with delivery types PERIODIC,
                       EVENT_TRIGGERED, DEVICE_TRIGGERED, or LOCATION_TRIGGERED.
+              PAUSE caveat (verified live): for EVENT/DEVICE/LOCATION_TRIGGERED
+              campaigns that have not reached start_time, PAUSE returns success but does
+              NOT take effect — the campaign stays Scheduled and arms at start_time
+              anyway. To hold one, move start_time into the future via update_campaign.
+              PERIODIC pauses correctly pre-start.
 
         Only campaigns created via the API can have their status changed.
 

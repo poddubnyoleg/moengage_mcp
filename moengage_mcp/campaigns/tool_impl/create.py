@@ -45,6 +45,13 @@ _PAUSABLE_DELIVERY_TYPES = {
     "PERIODIC", "EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
 }
 
+# Delivery types where a pre-start PAUSE is a no-op: the API returns success but
+# the campaign stays Scheduled and arms at start_time anyway (verified live —
+# PERIODIC pauses correctly, these do not). We still issue the pause, but warn.
+_PRE_START_PAUSE_NOOP_TYPES = {
+    "EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
+}
+
 # Neutral defaults mirroring live workspace campaigns. Only injected when the
 # caller omitted the block AND the delivery type requires it.
 _DEFAULT_DELIVERY_CONTROLS = {
@@ -405,10 +412,12 @@ def create_campaign(
     if segmentation_details is not None:
         _seg = segmentation_details
     elif any_param_set(_locals, SEGMENTATION_PARAMS):
-        _seg = build_segmentation(
+        _seg, _seg_err = build_segmentation(
             is_all_user_campaign=is_all_user_campaign,
             custom_segment_id=custom_segment_id,
         )
+        if _seg_err:
+            return {"success": False, "error": _seg_err}
     else:
         _seg = {"is_all_user_campaign": True}
 
@@ -520,6 +529,15 @@ def create_campaign(
                 response["warning"] = (
                     "PAUSE failed — the campaign is SCHEDULED and WILL ARM at start_time. "
                     "Pause it in the dashboard or via change_campaign_status."
+                )
+            elif delivery_type_upper in _PRE_START_PAUSE_NOOP_TYPES:
+                # PAUSE reported success but does not take hold before start_time
+                # for these triggered types (verified live).
+                response["pause_warning"] = (
+                    "PAUSE does not take effect before start_time for "
+                    f"{delivery_type_upper} campaigns — the campaign stays Scheduled "
+                    "and will activate at start_time regardless. To hold it, keep or "
+                    "move start_time into the future via update_campaign."
                 )
         else:
             response["paused"] = False

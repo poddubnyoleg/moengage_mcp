@@ -233,11 +233,14 @@ def update_campaign(
     # Collect all local vars for param-set detection
     _locals = locals()
 
-    # Build base payload
+    # Build base payload.
+    # NOTE: channel is a create-only, immutable field — the update PATCH rejects a
+    # top-level channel with 400 "['channel'] are not expected in this request."
+    # (confirmed live + docs). channel_upper is still used below for content-branch
+    # selection and the PUSH-only `advanced` gate, just not emitted in the payload.
     payload = {
         "request_id": str(uuid.uuid4()),
         "updated_by": updated_by,
-        "channel": channel_upper,
     }
 
     # --- campaign_content (PATCH: only if content params or override provided) ---
@@ -368,11 +371,14 @@ def update_campaign(
             _sched.setdefault("expiry_time", end_time)
         payload["scheduling_details"] = _sched
     elif any_param_set(_locals, SCHEDULING_PARAMS):
+        # include_expiry=True: on update the API demands expiry_time whenever
+        # scheduling_details carries start_time (400 otherwise).
         _sched, _sched_err = build_scheduling_details(
             scheduling_delivery_type=scheduling_delivery_type,
             start_time=start_time, end_time=end_time,
             periodic_details=periodic_details, bts_details=bts_details,
             user_timezone_details=user_timezone_details,
+            include_expiry=True,
         )
         if _sched_err:
             return {"success": False, "error": _sched_err}
@@ -383,10 +389,13 @@ def update_campaign(
     if segmentation_details is not None:
         payload["segmentation_details"] = segmentation_details
     elif any_param_set(_locals, SEGMENTATION_PARAMS):
-        payload["segmentation_details"] = build_segmentation(
+        _seg, _seg_err = build_segmentation(
             is_all_user_campaign=is_all_user_campaign,
             custom_segment_id=custom_segment_id,
         )
+        if _seg_err:
+            return {"success": False, "error": _seg_err}
+        payload["segmentation_details"] = _seg
 
     # --- connector ---
     if connector is not None:

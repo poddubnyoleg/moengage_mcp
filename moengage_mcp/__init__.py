@@ -1,3 +1,3 @@
 """moengage-mcp — Model Context Protocol server for the MoEngage marketing platform."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
