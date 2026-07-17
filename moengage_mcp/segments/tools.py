@@ -56,6 +56,13 @@ def register(mcp) -> None:
 
         name: Unique segment name. Both name AND definition must be unique —
               a duplicate of either returns HTTP 409.
+
+        ⚠ Attribute resolvability: if the segment will be referenced from CAMPAIGN
+        targeting, filter only on attributes resolvable in the workspace catalog —
+        the campaign validator rejects segments built on internal names like
+        USER_ATTRIBUTE_UNIQUE_ID ("category: None") even though this API accepts
+        them. Prefer real tracked attributes (verify via a live campaign's
+        segmentation_details in search_campaigns).
         action_name: Event name for the shortcut mode (e.g. "app_opened").
         min_count: Minimum executions within the window (shortcut mode, default 1).
         lookback_days: Relative-past window in days (shortcut mode, default 7).

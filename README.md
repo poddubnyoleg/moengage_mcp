@@ -21,7 +21,7 @@ official server does not expose.
 | `get_child_executions` | no | Individual runs of a recurring (periodic) campaign |
 | `get_personalized_preview` | no | Render campaign content with placeholders resolved for sample attributes |
 | `get_campaign_stats` | no | ⚠ Disabled upstream — hidden unless `MOENGAGE_ENABLE_STATS=true`; re-enable when MoEngage turns the endpoint back on |
-| `create_campaign` | **yes** | Create a campaign |
+| `create_campaign` | **yes** | Create a campaign; auto-supplies required `delivery_controls`/`advanced` for triggered types, strips the empty-`intelligent_delay_optimization` validator trap, `create_paused=true` pauses right after creation (API campaigns land Scheduled, not draft) |
 | `update_campaign` | **yes** | Update campaign config |
 | `change_campaign_status` | **yes** | Activate / pause / stop a campaign |
 | `test_campaign` | **yes** | Send a real test push/email to named recipients |

@@ -29,6 +29,41 @@ _PUSH_ONLY_DELIVERY_TYPES = {
 
 _VALID_CHANNELS = {"PUSH", "EMAIL"}
 
+# Delivery types where MoEngage's validator REQUIRES delivery_controls and (for PUSH)
+# advanced blocks — verified live: omitting either 400s with "value is required".
+_TRIGGERED_DELIVERY_TYPES = {
+    "EVENT_TRIGGERED", "BUSINESS_EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
+}
+
+# Neutral defaults mirroring live workspace campaigns. Only injected when the
+# caller omitted the block AND the delivery type requires it.
+_DEFAULT_DELIVERY_CONTROLS = {
+    "expiry_time_of_sync_data_in_hour": 0,
+    "send_message_in_offline_mode": False,
+    "bypass_dnd": False,
+    "ignore_frequency_capping": False,
+    "count_for_frequency_capping": False,
+    "minimum_delay_between_two_notification_in_hour": 0,
+}
+
+_DEFAULT_PUSH_ADVANCED = {
+    "expiration_settings": {
+        "expire_notification_after_value": 72,
+        "expire_notification_after_type": "HOUR",
+        "remove_from_inbox_after_value": 30,
+        "remove_from_inbox_after_type": "DAY",
+    },
+    "platform_level_priority": {
+        "android_specific_priority": {"send_with_priority": False},
+        "ios_specific_priority": {
+            "apns_priority": 10,
+            "interruption_level": "ACTIVE",
+            "relevance_score": 0.5,
+        },
+    },
+    "send_to_last_active_device": False,
+}
+
 
 def create_campaign(
     channel: str,
@@ -154,6 +189,7 @@ def create_campaign(
     campaign_audience_limit: Optional[dict] = None,
     locales: Optional[List[str]] = None,
     variation_details: Optional[dict] = None,
+    create_paused: bool = False,
 ) -> dict:
     """Create an Email or Push campaign in MoEngage.
 
@@ -392,9 +428,23 @@ def create_campaign(
     if _connector is not None:
         payload["connector"] = _connector
     if trigger_condition is not None:
+        # An empty intelligent_delay_optimization alongside a plain DELAY trigger flips
+        # MoEngage's validator into demanding the INTELLIGENT_DELAY-only min/max fields
+        # (verified live). Strip it unless the trigger actually uses INTELLIGENT_DELAY.
+        if (
+            not trigger_condition.get("intelligent_delay_optimization")
+            and trigger_condition.get("trigger_delay_type") != "INTELLIGENT_DELAY"
+            and "intelligent_delay_optimization" in trigger_condition
+        ):
+            trigger_condition = {
+                k: v for k, v in trigger_condition.items()
+                if k != "intelligent_delay_optimization"
+            }
         payload["trigger_condition"] = trigger_condition
     if delivery_controls is not None:
         payload["delivery_controls"] = delivery_controls
+    elif delivery_type_upper in _TRIGGERED_DELIVERY_TYPES:
+        payload["delivery_controls"] = dict(_DEFAULT_DELIVERY_CONTROLS)
     if conversion_goal_details is not None:
         payload["conversion_goal_details"] = conversion_goal_details
     if control_group_details is not None:
@@ -403,6 +453,8 @@ def create_campaign(
         payload["utm_params"] = _utm
     if advanced is not None and channel_upper == "PUSH":
         payload["advanced"] = advanced
+    elif channel_upper == "PUSH" and delivery_type_upper in _TRIGGERED_DELIVERY_TYPES:
+        payload["advanced"] = dict(_DEFAULT_PUSH_ADVANCED)
     if campaign_audience_limit is not None and channel_upper == "EMAIL":
         payload["campaign_audience_limit"] = campaign_audience_limit
     if locales is not None:
@@ -413,12 +465,57 @@ def create_campaign(
     # --- API call ---
     result = _api.create(payload)
     if not result["success"]:
-        return build_error_response(result)
+        error_resp = build_error_response(result)
+        if "Wrong tag names" in str(error_resp.get("error", "")):
+            error_resp["hint"] = (
+                "Tags are a closed catalog with no enumeration API — reuse tags from "
+                "existing campaigns (search_campaigns) instead of inventing new ones."
+            )
+        return error_resp
 
     # --- Success response ---
-    campaign_id = result.get("campaign_id", "")
-    return {
+    campaign_id = _extract_campaign_id(result)
+    response: dict = {
         "success": True,
         "campaign_id": campaign_id,
         "dashboard_url": f"{_api.dashboard_base_url}/campaigns/{campaign_id}",
     }
+    if not campaign_id:
+        response["warning"] = (
+            "Campaign created but the API response carried no recognizable campaign id — "
+            "recover it via search_campaigns filtered by this campaign_name."
+        )
+
+    if create_paused:
+        if campaign_id:
+            from moengage_mcp.campaigns.tool_impl.change_status import change_campaign_status
+
+            pause_result = change_campaign_status("PAUSE", [campaign_id])
+            response["paused"] = bool(pause_result.get("success"))
+            if not pause_result.get("success"):
+                response["pause_error"] = pause_result.get("error", "unknown")
+        else:
+            response["paused"] = False
+            response["pause_error"] = "no campaign id in create response — pause skipped"
+
+    return response
+
+
+def _extract_campaign_id(result: dict) -> str:
+    """Pull the campaign id out of MoEngage's create response.
+
+    The body shape is not stable across the API surface — probe the known layouts
+    ({campaign_id}, {data: {campaign_id|id|_id}}, {campaign: {...}}) before giving up.
+    """
+    body = result.get("response") or {}
+    candidates = [body]
+    for key in ("data", "campaign", "campaign_details"):
+        nested = body.get(key)
+        if isinstance(nested, dict):
+            candidates.append(nested)
+    for candidate in candidates:
+        for key in ("campaign_id", "id", "_id"):
+            value = candidate.get(key)
+            if isinstance(value, str) and value:
+                return value
+    return ""

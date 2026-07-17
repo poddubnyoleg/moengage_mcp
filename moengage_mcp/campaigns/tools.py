@@ -138,6 +138,7 @@ def register(mcp) -> None:
         campaign_audience_limit: Optional[dict] = None,
         locales: Optional[List[str]] = None,
         variation_details: Optional[dict] = None,
+        create_paused: bool = False,
     ) -> dict:
         """Create an Email or Push campaign in MoEngage.
 
@@ -269,18 +270,43 @@ def register(mcp) -> None:
         segmentation_details: Full segmentation_details dict.
         connector: Full connector dict.
         trigger_condition: Trigger config (required for EVENT_TRIGGERED).
-        delivery_controls: Delivery controls dict.
+            Delayed-trigger recipe (validated live): {"included_filters": {...actions
+            filter...}, "trigger_delay_type": "DELAY", "trigger_delay_value": N,
+            "trigger_delay_granularity": "MINUTES"|"HOURS"|"DAYS", "trigger_relation":
+            "AFTER", "trigger_attr": "If Action"}. Cancel-on-event ("send unless the
+            user does Y in the meantime") = "secondary_included_filters" with an
+            actions filter carrying "executed": false — the engine honors it (the
+            dashboard's COLLAPSED row misleadingly renders "Has executed"; the
+            expanded row shows "Has Not Executed"). Do NOT include an empty
+            "intelligent_delay_optimization" with DELAY (auto-stripped as a guard);
+            min/max_delay_* fields belong ONLY inside intelligent_delay_optimization
+            for INTELLIGENT_DELAY triggers. Action filters here have NO time-range
+            field (that's segments-API-only).
+        delivery_controls: Delivery controls dict. Required by MoEngage for
+            *_TRIGGERED types — a neutral default block is auto-supplied when omitted.
         conversion_goal_details: Conversion goal config dict.
         control_group_details: Control group config dict.
         utm_params: Full UTM params dict. Replaces utm_* flat params.
-        advanced: Advanced push options dict (PUSH only).
+        advanced: Advanced push options dict (PUSH only). Required by MoEngage for
+            *_TRIGGERED push campaigns — a default block (72h expiry, standard
+            priorities) is auto-supplied when omitted.
         campaign_audience_limit: Audience limit config (EMAIL only).
         locales: Locale configuration for A/B testing.
         variation_details: Variation metadata for A/B testing.
+        create_paused: Immediately PAUSE the campaign after creation. API-created
+            campaigns land in SCHEDULED state (not draft) and arm at start_time —
+            use this for review-first workflows.
+
+        Gotchas (validated live): tags are a closed catalog — unknown tags 400
+        ("Wrong tag names"); reuse tags seen in search_campaigns. segmentation_details
+        custom_segments/user_attributes filters must reference catalog-resolvable
+        attributes (e.g. USER_ATTRIBUTE_UNIQUE_ID is NOT resolvable in campaign
+        context even though the segments API accepts it).
 
         Rate limit: 5 campaigns/min, 25/hr, 100/day.
 
-        Returns: {success: true, campaign_id, dashboard_url} on success.
+        Returns: {success: true, campaign_id, dashboard_url[, paused]} on success
+                 (a warning field appears if the API returned no recognizable id).
                  {success: false, error} on validation error.
                  {success: false, error, status_code, api_response} on API error.
         """
@@ -401,6 +427,7 @@ def register(mcp) -> None:
             campaign_audience_limit=campaign_audience_limit,
             locales=locales,
             variation_details=variation_details,
+            create_paused=create_paused,
         )
 
     @mcp.tool()
