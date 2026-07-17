@@ -295,7 +295,12 @@ def register(mcp) -> None:
         variation_details: Variation metadata for A/B testing.
         create_paused: Immediately PAUSE the campaign after creation. API-created
             campaigns land in SCHEDULED state (not draft) and arm at start_time —
-            use this for review-first workflows.
+            use this for review-first workflows. Only valid for PERIODIC /
+            EVENT_TRIGGERED / DEVICE_TRIGGERED / LOCATION_TRIGGERED (MoEngage has
+            no resumable hold for ONE_TIME or broadcast types — the call is
+            refused up-front rather than leaving an armed campaign). If the pause
+            itself fails after retry, the response carries paused=false plus a
+            warning that the campaign WILL ARM.
 
         Gotchas (validated live): tags are a closed catalog — unknown tags 400
         ("Wrong tag names"); reuse tags seen in search_campaigns. segmentation_details

@@ -1,5 +1,7 @@
 """create_campaign implementation — flat scalar params with dict overrides."""
 
+import copy
+import time
 import uuid
 from typing import Optional, List
 
@@ -33,6 +35,14 @@ _VALID_CHANNELS = {"PUSH", "EMAIL"}
 # advanced blocks — verified live: omitting either 400s with "value is required".
 _TRIGGERED_DELIVERY_TYPES = {
     "EVENT_TRIGGERED", "BUSINESS_EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
+}
+
+# Delivery types MoEngage allows to PAUSE (see change_status.py). ONE_TIME has no
+# resumable hold (STOP is terminal), and business-event/broadcast support neither —
+# create_paused is refused up-front for those rather than silently leaving an armed
+# campaign behind a false paused=True.
+_PAUSABLE_DELIVERY_TYPES = {
+    "PERIODIC", "EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
 }
 
 # Neutral defaults mirroring live workspace campaigns. Only injected when the
@@ -343,6 +353,16 @@ def create_campaign(
         _basic = {"name": campaign_name}
 
     # --- Validate conditional required fields based on delivery type ---
+    if create_paused and delivery_type_upper not in _PAUSABLE_DELIVERY_TYPES:
+        return {
+            "success": False,
+            "error": (
+                f"create_paused is not supported for {delivery_type_upper} campaigns — "
+                "MoEngage only allows PAUSE on PERIODIC/EVENT_TRIGGERED/DEVICE_TRIGGERED/"
+                "LOCATION_TRIGGERED (ONE_TIME's STOP is terminal, not a hold). "
+                "Create with a future start_time instead."
+            ),
+        }
     if delivery_type_upper == "BUSINESS_EVENT_TRIGGERED" and not business_event:
         return {"success": False, "error": "business_event is required for BUSINESS_EVENT_TRIGGERED campaigns"}
     if delivery_type_upper == "BROADCAST_LIVE_ACTIVITY" and not broadcast_live_activity_id:
@@ -454,7 +474,7 @@ def create_campaign(
     if advanced is not None and channel_upper == "PUSH":
         payload["advanced"] = advanced
     elif channel_upper == "PUSH" and delivery_type_upper in _TRIGGERED_DELIVERY_TYPES:
-        payload["advanced"] = dict(_DEFAULT_PUSH_ADVANCED)
+        payload["advanced"] = copy.deepcopy(_DEFAULT_PUSH_ADVANCED)
     if campaign_audience_limit is not None and channel_upper == "EMAIL":
         payload["campaign_audience_limit"] = campaign_audience_limit
     if locales is not None:
@@ -475,12 +495,10 @@ def create_campaign(
 
     # --- Success response ---
     campaign_id = _extract_campaign_id(result)
-    response: dict = {
-        "success": True,
-        "campaign_id": campaign_id,
-        "dashboard_url": f"{_api.dashboard_base_url}/campaigns/{campaign_id}",
-    }
-    if not campaign_id:
+    response: dict = {"success": True, "campaign_id": campaign_id}
+    if campaign_id:
+        response["dashboard_url"] = f"{_api.dashboard_base_url}/campaigns/{campaign_id}"
+    else:
         response["warning"] = (
             "Campaign created but the API response carried no recognizable campaign id — "
             "recover it via search_campaigns filtered by this campaign_name."
@@ -491,9 +509,18 @@ def create_campaign(
             from moengage_mcp.campaigns.tool_impl.change_status import change_campaign_status
 
             pause_result = change_campaign_status("PAUSE", [campaign_id])
+            if not pause_result.get("success"):
+                # One retry after a short beat — a just-created id can lag into the
+                # status service. A campaign left armed is the failure that matters.
+                time.sleep(2)
+                pause_result = change_campaign_status("PAUSE", [campaign_id])
             response["paused"] = bool(pause_result.get("success"))
             if not pause_result.get("success"):
                 response["pause_error"] = pause_result.get("error", "unknown")
+                response["warning"] = (
+                    "PAUSE failed — the campaign is SCHEDULED and WILL ARM at start_time. "
+                    "Pause it in the dashboard or via change_campaign_status."
+                )
         else:
             response["paused"] = False
             response["pause_error"] = "no campaign id in create response — pause skipped"
