@@ -67,7 +67,9 @@ def _validate_update_restrictions(
                 return (
                     f"Cannot update '{blocked}' for ACTIVE campaigns. "
                     "Active campaigns cannot have their segmentation, "
-                    "trigger condition, or conversion goals changed."
+                    "trigger condition, or conversion goals changed. "
+                    "To retarget a live campaign use dashboard Campaign "
+                    "Versioning, or stop it and create a duplicate."
                 )
         sched = payload.get("scheduling_details")
         if isinstance(sched, dict):
@@ -448,7 +450,24 @@ def update_campaign(
     # --- API call ---
     result = _api.update(campaign_id, payload)
     if not result["success"]:
-        return build_error_response(result)
+        err = build_error_response(result)
+        # Once a campaign has passed start_time the API rejects targeting fields
+        # in ANY state — pausing does not restore editability. The bare 400 gives
+        # no way forward, so attach the sanctioned alternatives.
+        _locked = {"segmentation_details", "trigger_condition", "conversion_goal_details"}
+        _api_msg = str(err.get("api_response", "")) + str(err.get("error_details", ""))
+        if "are not expected in this request" in _api_msg and any(
+            f in _api_msg for f in _locked
+        ):
+            err["hint"] = (
+                "MoEngage locks segmentation_details, trigger_condition and "
+                "conversion_goal_details once a campaign has gone live — even "
+                "when PAUSED past its start_time; audience is editable only in "
+                "the pre-start Scheduled window. To retarget a live campaign: "
+                "dashboard Campaign Versioning (no API surface), or stop it and "
+                "create a duplicate with the new targeting."
+            )
+        return err
 
     # --- Success response ---
     response = {

@@ -514,6 +514,13 @@ def register(mcp) -> None:
         campaign_name (= basic_details.name), campaign_status (= status),
         parent_campaign_id (= parent_id). Originals are kept.
 
+        ⚠ campaign_status can be STALE for API-created EVENT_TRIGGERED campaigns
+        (verified live 2026-07-20): the API serves the stored campaign-doc status,
+        which is not rewritten when the campaign arms at start_time — it can read
+        "Scheduled" for days while the campaign is actually live (the dashboard,
+        which derives status at render time, shows Active). Do NOT diagnose
+        triggered-campaign lifecycle from this field; verify in the dashboard.
+
         Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
                  {success: false, error, status_code, api_response} on API error.
         """
@@ -581,6 +588,11 @@ def register(mcp) -> None:
 
         Field names here (campaign_name, campaign_status, parent_campaign_id) are the
         canonical shape — search_campaigns results carry the same names as added aliases.
+
+        ⚠ campaign_status can be STALE for API-created EVENT_TRIGGERED campaigns
+        (verified live 2026-07-20): it reflects the stored campaign-doc status, which
+        is not rewritten at arming — a live triggered campaign can read "Scheduled"
+        for days (dashboard shows Active). Verify lifecycle in the dashboard.
 
         Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
                  Each campaign may include: total_child_campaigns (periodic parents),
@@ -785,6 +797,12 @@ def register(mcp) -> None:
           - ACTIVE: trigger_condition, segmentation_details, conversion_goal_details,
             scheduling_details.delivery_type, scheduling_details.start_time blocked.
           - SCHEDULED: scheduling_details.delivery_type blocked.
+          - ⚠ PAUSED does NOT restore editability (verified live 2026-07-20): once a
+            campaign has passed its start_time, the API rejects segmentation_details /
+            trigger_condition / conversion_goal_details in ANY state with 400
+            "['<field>'] are not expected in this request". Audience is editable only
+            in the pre-start Scheduled window. To retarget a live campaign: dashboard
+            Campaign Versioning (no API surface), or stop it and create a duplicate.
 
         Validator behaviors (verified live — the API validates each provided
         sub-object wholesale, sequentially, not just the field you changed):
