@@ -467,6 +467,19 @@ def update_campaign(
                 "dashboard Campaign Versioning (no API surface), or stop it and "
                 "create a duplicate with the new targeting."
             )
+        elif "rich_media_value" in _api_msg:
+            # MoEngage's create endpoint stores ios rich_media_type="Image"
+            # WITHOUT rich_media_value on API-created push campaigns; every
+            # later update then fails wholesale revalidation (500 KeyError
+            # 'rich_media_value', or 400 if an empty value is supplied).
+            err["hint"] = (
+                "API-created push campaigns are stored with ios "
+                "rich_media_type='Image' and no rich_media_value (a MoEngage "
+                "server-side default), which breaks wholesale revalidation on "
+                "any update. Retry with a full campaign_content override whose "
+                "ios basic_details OMITS rich_media_type entirely (an empty "
+                "rich_media_value is rejected too)."
+            )
         return err
 
     # --- Success response ---

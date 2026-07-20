@@ -806,6 +806,15 @@ def register(mcp) -> None:
 
         Validator behaviors (verified live — the API validates each provided
         sub-object wholesale, sequentially, not just the field you changed):
+          - rich_media landmine: API-created push campaigns are STORED with ios
+            rich_media_type="Image" and no rich_media_value (MoEngage server-side
+            default) — any later update 500s ('rich_media_value' KeyError). Pass a
+            full campaign_content override whose ios basic_details omits
+            rich_media_type (empty rich_media_value → 400 "mandatory when
+            rich_media_type is passed").
+          - basic_details.team is delivery-type-dependent: EVENT_TRIGGERED updates
+            require it present (empty string OK); PERIODIC updates reject the key
+            outright (400 "['team'] are not expected") — drop it for periodic.
           - Any push-content param auto-attaches basic_details, which the API then
             requires to contain name AND team (team may be the empty string ""). When
             touching push content, also pass campaign_name plus a full basic_details
