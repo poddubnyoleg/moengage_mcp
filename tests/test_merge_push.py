@@ -5,6 +5,7 @@ from moengage_mcp.campaigns.tool_impl._merge import (
     merge_push_update,
     strip_ids,
     extract_stored_push,
+    is_multi_locale_push,
 )
 
 
@@ -199,3 +200,62 @@ def test_strip_ids_and_extract_helpers():
     assert strip_ids({"_id": "x", "a": [{"_id": "y", "b": 1}]}) == {"a": [{"b": 1}]}
     assert extract_stored_push({"campaign_content": {"content": {}}}) is None
     assert extract_stored_push({}) is None
+
+
+def test_is_multi_locale_push():
+    stored = _stored_campaign()
+    assert is_multi_locale_push(stored) is False
+    push = stored["campaign_content"]["content"].pop("push")
+    stored["campaign_content"]["content"]["default"] = {"push": push}
+    stored["campaign_content"]["content"]["fr"] = {"push": copy.deepcopy(push)}
+    assert is_multi_locale_push(stored) is True
+    assert is_multi_locale_push({"campaign_content": {"content": {}}}) is False
+
+
+def test_param_for_absent_platform_returns_none():
+    stored = _stored_campaign()
+    del stored["campaign_content"]["content"]["push"]["ios"]
+    stored["basic_details"]["platforms"] = ["ANDROID"]
+    del stored["basic_details"]["platform_specific_details"]["ios"]
+    assert (
+        merge_push_update(stored, _params(ios_default_click_action_value="myapp://x"))
+        is None
+    )
+    # web params on an android+ios campaign are equally unmergeable
+    assert (
+        merge_push_update(_stored_campaign(), _params(web_redirect_url="https://e.com"))
+        is None
+    )
+    # narrowing platforms while passing a param for the dropped platform too
+    assert (
+        merge_push_update(
+            _stored_campaign(), _params(platforms=["ANDROID"], ios_title="x")
+        )
+        is None
+    )
+
+
+def test_provisional_false_rebuilds_to_send_all():
+    stored = _stored_campaign()
+    stored["basic_details"]["platform_specific_details"]["ios"] = {
+        "send_to_all_eligible_device": False,
+        "exclude_provisional_push_devices": True,
+        "send_to_only_provisional_push_enabled_devices": False,
+    }
+    _, basic, _ = merge_push_update(stored, _params(ios_exclude_provisional=False))
+    assert basic["platform_specific_details"]["ios"] == {
+        "send_to_all_eligible_device": True,
+        "exclude_provisional_push_devices": False,
+        "send_to_only_provisional_push_enabled_devices": False,
+    }
+
+
+def test_only_provisional_mode():
+    _, basic, _ = merge_push_update(
+        _stored_campaign(), _params(ios_send_to_only_provisional=True)
+    )
+    assert basic["platform_specific_details"]["ios"] == {
+        "send_to_all_eligible_device": False,
+        "exclude_provisional_push_devices": False,
+        "send_to_only_provisional_push_enabled_devices": True,
+    }

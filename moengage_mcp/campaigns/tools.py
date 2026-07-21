@@ -794,10 +794,13 @@ def register(mcp) -> None:
         changes just that field — title, message, notification channel, advanced blocks,
         campaign name and tags are all preserved from the stored campaign, and the stored
         ios rich_media landmine (see below) is defused automatically. platforms/push_title/
-        push_message are only required when the fetch-merge is unavailable (stored campaign
-        unreachable, or multi-locale content — merging one locale would wipe the others).
-        A push content update therefore costs one extra search API call. A basic_details
-        dict override still wins key-by-key over the merged base.
+        push_message are only required when the stored campaign cannot be fetched or the
+        params cannot be merged onto it (e.g. they reference a platform the campaign has
+        no content for). Multi-locale campaigns are refused outright for flat-param
+        content updates (a single-locale rebuild would wipe the other locales) — pass a
+        full campaign_content override carrying every locale. A push content update costs
+        one extra search API call. A basic_details dict override still wins key-by-key
+        over the merged base.
 
         PATCH semantics: When providing a dict override like campaign_content, include ALL
         fields you want to keep — the API replaces the entire sub-object, not deep merge.

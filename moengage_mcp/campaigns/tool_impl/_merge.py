@@ -103,6 +103,43 @@ def extract_stored_push(stored_campaign: dict) -> Optional[dict]:
     return push if isinstance(push, dict) else None
 
 
+def is_multi_locale_push(stored_campaign: dict) -> bool:
+    """True when push content is locale-keyed (content.{locale}.push).
+
+    Such campaigns must not be updated via flat params at all: the built
+    content block would replace every locale with a single one.
+    """
+    content = ((stored_campaign.get("campaign_content") or {}).get("content")) or {}
+    if "push" in content:
+        return False
+    return any(isinstance(v, dict) and "push" in v for v in content.values())
+
+
+def _params_touch_absent_platform(params: dict, platforms_upper: List[str]) -> bool:
+    """True when a set platform-prefixed param targets a platform not being updated.
+
+    Silently succeeding while ignoring e.g. an ios_* param on an Android-only
+    update would report success for a change that was never applied.
+    """
+    extra = {
+        "android": ("android_push_amp_plus_enabled",),
+        "ios": (
+            "ios_send_to_all_eligible_device",
+            "ios_exclude_provisional",
+            "ios_send_to_only_provisional",
+        ),
+        "web": (),
+    }
+    active = {p.lower() for p in platforms_upper}
+    for platform, (basic_map, block_map, override_param) in _PLATFORM_MAPS.items():
+        if platform in active:
+            continue
+        names = list(basic_map) + list(block_map) + [override_param] + list(extra[platform])
+        if any(params.get(name) is not None for name in names):
+            return True
+    return False
+
+
 def merge_push_update(
     stored_campaign: dict, params: dict
 ) -> Optional[Tuple[dict, dict, List[str]]]:
@@ -134,6 +171,8 @@ def merge_push_update(
     if not platforms_upper:
         return None
     if any(p.lower() not in stored_push for p in platforms_upper):
+        return None
+    if _params_touch_absent_platform(params, platforms_upper):
         return None
 
     push_content = {}
@@ -169,24 +208,34 @@ def merge_push_update(
         android_psd.setdefault("push_amp_plus_enabled", False)
         psd["android"] = android_psd
     if "IOS" in platforms_upper:
-        if params.get("ios_exclude_provisional"):
-            ios_psd = {
-                "send_to_all_eligible_device": False,
-                "exclude_provisional_push_devices": True,
-                "send_to_only_provisional_push_enabled_devices": False,
-            }
-        elif params.get("ios_send_to_only_provisional"):
-            ios_psd = {
-                "send_to_all_eligible_device": False,
-                "exclude_provisional_push_devices": False,
-                "send_to_only_provisional_push_enabled_devices": True,
-            }
-        elif params.get("ios_send_to_all_eligible_device") is not None:
-            ios_psd = {
-                "send_to_all_eligible_device": params["ios_send_to_all_eligible_device"],
-                "exclude_provisional_push_devices": False,
-                "send_to_only_provisional_push_enabled_devices": False,
-            }
+        # The three flags are one mode selector; any of them being passed
+        # (True OR False) rebuilds the trio — a False must be able to switch
+        # a stored exclude/only mode back to send-to-all.
+        _mode_params = (
+            "ios_exclude_provisional",
+            "ios_send_to_only_provisional",
+            "ios_send_to_all_eligible_device",
+        )
+        if any(params.get(name) is not None for name in _mode_params):
+            if params.get("ios_exclude_provisional"):
+                ios_psd = {
+                    "send_to_all_eligible_device": False,
+                    "exclude_provisional_push_devices": True,
+                    "send_to_only_provisional_push_enabled_devices": False,
+                }
+            elif params.get("ios_send_to_only_provisional"):
+                ios_psd = {
+                    "send_to_all_eligible_device": False,
+                    "exclude_provisional_push_devices": False,
+                    "send_to_only_provisional_push_enabled_devices": True,
+                }
+            else:
+                send_all = params.get("ios_send_to_all_eligible_device")
+                ios_psd = {
+                    "send_to_all_eligible_device": True if send_all is None else send_all,
+                    "exclude_provisional_push_devices": False,
+                    "send_to_only_provisional_push_enabled_devices": False,
+                }
         else:
             ios_psd = dict(psd.get("ios") or {}) or {
                 "send_to_all_eligible_device": True,

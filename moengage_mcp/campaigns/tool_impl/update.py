@@ -12,7 +12,7 @@ import uuid
 from typing import Optional, List
 
 from moengage_mcp.campaigns.tool_impl import _api
-from moengage_mcp.campaigns.tool_impl._merge import merge_push_update
+from moengage_mcp.campaigns.tool_impl._merge import merge_push_update, is_multi_locale_push
 from moengage_mcp.campaigns.tool_impl._builders import (
     build_email_content, build_push_content,
     build_email_basic_details, build_push_basic_details,
@@ -303,14 +303,31 @@ def update_campaign(
         # the explicit-params path when the stored campaign can't be fetched
         # or merged (e.g. multi-locale content).
         _stored = _fetch_stored_campaign(campaign_id)
+        if _stored and is_multi_locale_push(_stored):
+            # Flat params build a single-locale content block; the API would
+            # replace the whole sub-object and silently destroy every other
+            # locale. Refuse rather than fall through to that.
+            return {
+                "success": False,
+                "error": (
+                    "This campaign has multi-locale push content; a flat-param "
+                    "update would wipe all locales but one. Pass a full "
+                    "campaign_content override carrying every locale instead."
+                ),
+                "campaign_id": campaign_id,
+            }
         _merged = merge_push_update(_stored, _locals) if _stored else None
         if _merged is not None:
             payload["campaign_content"], _merged_basic, _ = _merged
             _content_changed = True
+            _is_periodic = (_stored.get("campaign_delivery_type") or "").upper() == "PERIODIC"
             for _key, _val in (
                 ("name", campaign_name), ("content_type", content_type),
                 ("subscription_category", subscription_category), ("tags", tags),
-                ("team", team), ("business_event", business_event),
+                # team is API-rejected for PERIODIC — don't fold it back in
+                # after the merge dropped it
+                ("team", None if _is_periodic else team),
+                ("business_event", business_event),
                 ("send_to_triggered_platform_only", send_to_triggered_platform_only),
                 ("broadcast_live_activity_id", broadcast_live_activity_id),
                 ("geofences", geofences),
@@ -324,8 +341,9 @@ def update_campaign(
     if channel_upper == "PUSH" and any_param_set(_locals, PUSH_CONTENT_PARAMS) \
             and not _content_changed and campaign_content is None:
         _merge_hint = (
-            " (stored campaign could not be fetched and merged — supply the "
-            "full content explicitly; multi-locale campaigns always require this)"
+            " (the stored campaign could not be fetched, or the given params "
+            "could not be merged onto it — e.g. they reference a platform the "
+            "campaign has no content for; supply the full content explicitly)"
         )
         if not platforms:
             return {"success": False, "error": "PUSH content update requires platforms list" + _merge_hint}
