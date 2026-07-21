@@ -1,12 +1,18 @@
-"""Update an existing campaign via PATCH (fields-only, no fetch-merge-PUT).
+"""Update an existing campaign via PATCH.
 
 Supports flat scalar params with dict overrides. All flat params are optional
 (PATCH semantics — only build a sub-object when at least one param is set).
+
+Push content updates are fetch-merge: the stored campaign is fetched and caller
+params are overlaid on it, because the API revalidates campaign_content and
+basic_details wholesale — sending only the changed field would wipe everything
+else in those blocks (and 400 on the first missing mandatory key).
 """
 import uuid
 from typing import Optional, List
 
 from moengage_mcp.campaigns.tool_impl import _api
+from moengage_mcp.campaigns.tool_impl._merge import merge_push_update
 from moengage_mcp.campaigns.tool_impl._builders import (
     build_email_content, build_push_content,
     build_email_basic_details, build_push_basic_details,
@@ -91,6 +97,34 @@ def _validate_update_restrictions(
                     )
 
     return None
+
+
+# ---------------------------------------------------------------------------
+# Stored-campaign fetch (for push content merge)
+# ---------------------------------------------------------------------------
+
+def _fetch_stored_campaign(campaign_id: str) -> Optional[dict]:
+    """Fetch the full stored campaign object, or None if unavailable.
+
+    Failure is non-fatal by design: the caller falls back to explicit params,
+    so a search outage degrades to the old strict behavior instead of blocking
+    the update.
+    """
+    try:
+        result = _api.search({
+            "request_id": str(uuid.uuid4()),
+            "page": 1,
+            "limit": 1,
+            "include_child_campaigns": True,
+            "campaign_fields": {"id": campaign_id},
+        })
+    except Exception:
+        return None
+    if not result.get("success"):
+        return None
+    raw = result.get("response")
+    campaigns = raw if isinstance(raw, list) else (raw.get("campaigns") or [] if isinstance(raw, dict) else [])
+    return campaigns[0] if campaigns else None
 
 
 # ---------------------------------------------------------------------------
@@ -247,6 +281,7 @@ def update_campaign(
 
     # --- campaign_content (PATCH: only if content params or override provided) ---
     _content_changed = False
+    _basic_handled = False  # set when the push merge path emits basic_details itself
     if campaign_content is not None:
         payload["campaign_content"] = campaign_content
         _content_changed = True
@@ -262,10 +297,40 @@ def update_campaign(
         )
         _content_changed = True
     elif channel_upper == "PUSH" and any_param_set(_locals, PUSH_CONTENT_PARAMS):
+        # Fetch-merge: overlay caller params on the stored campaign so a
+        # single-field change doesn't wipe the rest of the content block or
+        # basic_details (the API revalidates both wholesale). Falls back to
+        # the explicit-params path when the stored campaign can't be fetched
+        # or merged (e.g. multi-locale content).
+        _stored = _fetch_stored_campaign(campaign_id)
+        _merged = merge_push_update(_stored, _locals) if _stored else None
+        if _merged is not None:
+            payload["campaign_content"], _merged_basic, _ = _merged
+            _content_changed = True
+            for _key, _val in (
+                ("name", campaign_name), ("content_type", content_type),
+                ("subscription_category", subscription_category), ("tags", tags),
+                ("team", team), ("business_event", business_event),
+                ("send_to_triggered_platform_only", send_to_triggered_platform_only),
+                ("broadcast_live_activity_id", broadcast_live_activity_id),
+                ("geofences", geofences),
+            ):
+                if _val is not None:
+                    _merged_basic[_key] = _val
+            if basic_details is not None:
+                _merged_basic.update(basic_details)
+            payload["basic_details"] = _merged_basic
+            _basic_handled = True
+    if channel_upper == "PUSH" and any_param_set(_locals, PUSH_CONTENT_PARAMS) \
+            and not _content_changed and campaign_content is None:
+        _merge_hint = (
+            " (stored campaign could not be fetched and merged — supply the "
+            "full content explicitly; multi-locale campaigns always require this)"
+        )
         if not platforms:
-            return {"success": False, "error": "PUSH content update requires platforms list"}
+            return {"success": False, "error": "PUSH content update requires platforms list" + _merge_hint}
         if not push_title or not push_message:
-            return {"success": False, "error": "PUSH content update requires push_title and push_message"}
+            return {"success": False, "error": "PUSH content update requires push_title and push_message" + _merge_hint}
         platforms_upper = [p.strip().upper() for p in platforms]
         _push_content, _platform_specific_details = build_push_content(
             platforms_upper=platforms_upper, push_title=push_title, push_message=push_message,
@@ -327,8 +392,11 @@ def update_campaign(
                 _basic_for_push["name"] = campaign_name
             payload["basic_details"] = _basic_for_push
 
-    # --- basic_details (PATCH: only if basic params or override provided) ---
-    if basic_details is not None:
+    # --- basic_details (PATCH: only if basic params or override provided;
+    #     the push merge path above already folded these in when it ran) ---
+    if _basic_handled:
+        pass
+    elif basic_details is not None:
         _basic = dict(basic_details)
         if campaign_name is not None:
             _basic.setdefault("name", campaign_name)

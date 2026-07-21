@@ -789,6 +789,16 @@ def register(mcp) -> None:
         All flat params are optional. Only sub-objects where at least one param is set are
         included in the PATCH payload. Dict overrides replace auto-built sub-objects.
 
+        PUSH content updates are FETCH-MERGE: the stored campaign is fetched first and
+        flat params are overlaid on it, so passing e.g. only ios_default_click_action_value
+        changes just that field — title, message, notification channel, advanced blocks,
+        campaign name and tags are all preserved from the stored campaign, and the stored
+        ios rich_media landmine (see below) is defused automatically. platforms/push_title/
+        push_message are only required when the fetch-merge is unavailable (stored campaign
+        unreachable, or multi-locale content — merging one locale would wipe the others).
+        A push content update therefore costs one extra search API call. A basic_details
+        dict override still wins key-by-key over the merged base.
+
         PATCH semantics: When providing a dict override like campaign_content, include ALL
         fields you want to keep — the API replaces the entire sub-object, not deep merge.
 
@@ -808,17 +818,20 @@ def register(mcp) -> None:
         sub-object wholesale, sequentially, not just the field you changed):
           - rich_media landmine: API-created push campaigns are STORED with ios
             rich_media_type="Image" and no rich_media_value (MoEngage server-side
-            default) — any later update 500s ('rich_media_value' KeyError). Pass a
-            full campaign_content override whose ios basic_details omits
-            rich_media_type (empty rich_media_value → 400 "mandatory when
-            rich_media_type is passed").
+            default) — any later update 500s ('rich_media_value' KeyError). The
+            fetch-merge path drops the valueless rich_media_type automatically;
+            only campaign_content overrides need to handle it manually (omit
+            rich_media_type from ios basic_details; empty rich_media_value →
+            400 "mandatory when rich_media_type is passed").
           - basic_details.team is delivery-type-dependent: EVENT_TRIGGERED updates
             require it present (empty string OK); PERIODIC updates reject the key
-            outright (400 "['team'] are not expected") — drop it for periodic.
+            outright (400 "['team'] are not expected"). The fetch-merge path drops
+            it for PERIODIC automatically; drop it yourself in overrides.
           - Any push-content param auto-attaches basic_details, which the API then
-            requires to contain name AND team (team may be the empty string ""). When
-            touching push content, also pass campaign_name plus a full basic_details
-            override so the auto-attached basic_details validates.
+            requires to be complete (name, platforms, platform_specific_details —
+            and tags, or they are silently WIPED). The fetch-merge path resends
+            the stored basic_details wholesale; when it is unavailable, pass
+            campaign_name plus a full basic_details override yourself.
           - delivery_controls.campaign_throttle_rpm is REJECTED for EVENT_TRIGGERED but
             MANDATORY for PERIODIC.
           - delivery_controls.minimum_delay_between_two_notification_in_hour is
@@ -848,11 +861,14 @@ def register(mcp) -> None:
         custom_template_version: Template version number override.
         attachments: List of attachment dicts.
 
-        --- PUSH CONTENT (sends campaign_content when any push param set) ---
-        platforms: Target platforms list — ANDROID, IOS, WEB (required for push content).
-        push_title: Notification title (required for push content).
-        push_message: Notification body (required for push content).
-        android_notification_channel: Android channel ID (default: "default").
+        --- PUSH CONTENT (sends campaign_content when any push param set;
+            fetch-merged over the stored campaign, so pass only what changes) ---
+        platforms: Target platforms list — ANDROID, IOS, WEB (default: stored platforms).
+        push_title: Notification title (default: stored title).
+        push_message: Notification body (default: stored message).
+        android_notification_channel: Android channel ID (default: stored channel;
+            note channel names are workspace-defined — an unknown name → 400
+            "Notification channel is not present in db").
         android_default_click_action: Click action type (default: "DEEPLINKING").
         android_default_click_action_value: Deep link URL.
         android_image_url: Android notification image URL.
