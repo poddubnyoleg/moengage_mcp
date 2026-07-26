@@ -28,10 +28,7 @@ def get_campaign_stats(
     offset: int = 0,
     limit: int = 10,
 ) -> dict:
-    """⚠ UNAVAILABLE: The Campaign Stats API has been disabled on MoEngage's side.
-    This tool is currently non-functional. Do not use until further notice.
-
-    Fetch performance statistics for campaigns from MoEngage.
+    """Fetch performance statistics for campaigns from MoEngage.
 
     Both start_date and end_date are REQUIRED — the MoEngage stats API has no
     lifetime summary mode. The date range cannot exceed 30 days.
@@ -177,7 +174,7 @@ def get_campaign_stats(
 
     # Return full raw API response (no curation per locked decision)
     raw = result["response"]
-    return {
+    response = {
         "success": True,
         "response_id": raw.get("response_id"),
         "total_campaigns": raw.get("total_campaigns"),
@@ -185,3 +182,30 @@ def get_campaign_stats(
         "total_pages": raw.get("total_pages"),
         "data": raw.get("data", {}),
     }
+    if _has_countless_goal_stats(response["data"]):
+        response["hint"] = (
+            "conversion_goal_stats contains goals with names but no counts. This is "
+            "an attribution-mode artifact, NOT zero conversions — some "
+            "attribution_type/metric_type combinations (e.g. TOTAL_CONVERSIONS + "
+            "UNIQUE) omit the numbers. Re-query with another combination "
+            "(CLICK_THROUGH + TOTAL is known to populate them; its CVR denominator "
+            "is clicks, not sends)."
+        )
+    return response
+
+
+def _has_countless_goal_stats(node) -> bool:
+    """True if any conversion_goal_stats entry carries a goal with no numeric fields."""
+    if isinstance(node, dict):
+        for key, val in node.items():
+            if key == "conversion_goal_stats" and isinstance(val, list):
+                for goal in val:
+                    if isinstance(goal, dict) and goal and not (
+                        {"total", "unique", "conversions", "cvr", "revenue"} & set(goal)
+                    ):
+                        return True
+            elif _has_countless_goal_stats(val):
+                return True
+    elif isinstance(node, list):
+        return any(_has_countless_goal_stats(item) for item in node)
+    return False

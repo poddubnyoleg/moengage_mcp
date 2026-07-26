@@ -279,15 +279,33 @@ def register(mcp) -> None:
             Delayed-trigger recipe (validated live): {"included_filters": {...actions
             filter...}, "trigger_delay_type": "DELAY", "trigger_delay_value": N,
             "trigger_delay_granularity": "MINUTES"|"HOURS"|"DAYS", "trigger_relation":
-            "AFTER", "trigger_attr": "If Action"}. Cancel-on-event ("send unless the
-            user does Y in the meantime") = "secondary_included_filters" with an
-            actions filter carrying "executed": false — the engine honors it (the
-            dashboard's COLLAPSED row misleadingly renders "Has executed"; the
-            expanded row shows "Has Not Executed"). Do NOT include an empty
-            "intelligent_delay_optimization" with DELAY (auto-stripped as a guard);
-            min/max_delay_* fields belong ONLY inside intelligent_delay_optimization
-            for INTELLIGENT_DELAY triggers. Action filters here have NO time-range
-            field (that's segments-API-only).
+            "AFTER", "trigger_attr": "If Action"}.
+            ASAP recipe (validated live 2026-07-26): {"included_filters": {...},
+            "trigger_delay_type": "ASAP", "intelligent_delay_optimization": {}} —
+            trigger_delay_value / trigger_relation / trigger_attr /
+            trigger_delay_granularity are REJECTED for ASAP even though readbacks
+            of live ASAP campaigns show them (server-added); they are auto-stripped
+            here as a guard, as is an EMPTY secondary_included_filters block (also
+            a 400).
+            🚨 There is NO cancel-on-action condition. "secondary_included_filters"
+            is an AND-gate of REQUIRED follow-up actions: the user must ALSO perform
+            them within the delay window to receive the send (dashboard wording:
+            "must be fulfilled ... to be eligible"). The "executed": false flag is
+            INERT — the engine ignores it (proven live 2026-07-26: a campaign built
+            as "trigger X, cancel if Y" delivered to 66/66 users who HAD done Y and
+            0/66 who had not). Such payloads are refused by this tool. To express
+            "send only if the user has NOT done Y by then", emit a backend
+            scheduler event for users still in the target state and trigger on
+            that with no secondary block, or use a MoEngage Flow (dashboard-only,
+            no API).
+            Event-ATTRIBUTE filters inside a trigger action ("attributes.filters")
+            have no known-good API shape — every attempted form 400s ("Trigger
+            Condition validator is failing") and every live exemplar has an empty
+            list. Branching on an event attribute is dashboard-only for now.
+            Do NOT include an empty "intelligent_delay_optimization" with DELAY
+            (auto-stripped as a guard); min/max_delay_* fields belong ONLY inside
+            intelligent_delay_optimization for INTELLIGENT_DELAY triggers. Action
+            filters here have NO time-range field (that's segments-API-only).
         delivery_controls: Delivery controls dict. Required by MoEngage for
             *_TRIGGERED types — a neutral default block is auto-supplied when omitted.
         conversion_goal_details: Conversion goal config dict.
@@ -471,11 +489,19 @@ def register(mcp) -> None:
         channels: List of channels to filter by (e.g. ["EMAIL", "PUSH", "SMS"])
         delivery_type: List of delivery types (ONE_TIME, PERIODIC, EVENT_TRIGGERED,
             BUSINESS_EVENT_TRIGGERED, DEVICE_TRIGGERED, LOCATION_TRIGGERED, BROADCAST_LIVE_ACTIVITY)
-        status: List of statuses (ACTIVE, SCHEDULED, PAUSED, SENT, STOPPED, ARCHIVED)
+        status: List of statuses (ACTIVE, SCHEDULED, PAUSED, SENT, STOPPED).
+            "ARCHIVED" is NOT accepted here (400, verified live 2026-07-26) —
+            archived campaigns are reached only via include_archive_campaigns.
         created_by: List of creator email addresses
         created_date_from: ISO date string for range start (required with created_date_to)
         created_date_to: ISO date string for range end (required with created_date_from)
-        campaign_id: Filter by specific campaign ID (regular filter, not a direct lookup)
+        campaign_id: Filter by specific campaign ID (regular filter, not a direct lookup).
+            ⚠ Archived campaigns are invisible to EVERY filter — including this
+            one — unless include_archive_campaigns=true, and their campaign_status
+            retains the last pre-archive value (e.g. "Paused"; there is no
+            "Archived" status value). So an empty result may mean archived, not
+            deleted, and a "Paused" status alone cannot tell you whether the
+            campaign is resumable.
         name: Substring match on campaign name (case-insensitive)
         tags: List of tags to filter by
         page: Page number, starting at 1 (default: 1)
@@ -836,7 +862,9 @@ def register(mcp) -> None:
             the stored basic_details wholesale; when it is unavailable, pass
             campaign_name plus a full basic_details override yourself.
           - delivery_controls.campaign_throttle_rpm is REJECTED for EVENT_TRIGGERED but
-            MANDATORY for PERIODIC.
+            MANDATORY for PERIODIC. Readbacks of live EVENT_TRIGGERED campaigns may
+            still SHOW a campaign_throttle_rpm value (server-populated) — do not copy
+            it back into create/update payloads.
           - delivery_controls.minimum_delay_between_two_notification_in_hour is
             event/device-triggered-only (reject elsewhere).
           - custom_segment_id is resolved to {id, name} via the Segments Data API; if
@@ -1126,7 +1154,16 @@ def register(mcp) -> None:
               campaigns that have not reached start_time, PAUSE returns success but does
               NOT take effect — the campaign stays Scheduled and arms at start_time
               anyway. To hold one, move start_time into the future via update_campaign.
-              PERIODIC pauses correctly pre-start.
+              PERIODIC pauses correctly pre-start. POST-start, event-triggered
+              campaigns pause normally and reversibly (verified live 2026-07-26) —
+              the no-op is strictly a pre-start behavior.
+              ⚠ PAUSE stops NEW enrollments/runs but does NOT cancel deliveries
+              already in flight: a paused periodic campaign was observed
+              dispatching a queued send ~8h after the pause (verified live
+              2026-07-26). Whether users already inside an event-triggered delay
+              window still receive their pending send after a pause is UNVERIFIED
+              — assume they might, and verify delivery logs after pausing a
+              campaign with long trigger delays.
 
         Only campaigns created via the API can have their status changed.
 
@@ -1566,6 +1603,15 @@ def register(mcp) -> None:
         attribution_type: Conversion attribution model (required). One of:
                           VIEW_THROUGH, CLICK_THROUGH, IN_SESSION,
                           TOTAL_CONVERSIONS, CLICK_CONVERSIONS.
+            ⚠ Some combinations return conversion_goal_stats entries carrying
+            ONLY goal names, no counts — which reads as "zero conversions" but
+            is an attribution-mode artifact (verified live 2026-07-26:
+            TOTAL_CONVERSIONS + UNIQUE was empty while CLICK_THROUGH + TOTAL
+            returned populated numbers for the same campaign and window). Never
+            conclude a campaign has no conversions from an empty goal block —
+            re-query with another attribution/metric combination first. Note
+            CLICK_THROUGH's CVR denominator is clicks, not sends (not an ITT
+            rate).
         metric_type: Counting mode (required) — TOTAL or UNIQUE.
         campaign_ids: Optional list of campaign IDs to filter (max 10 per call).
                       Omit to get stats for all campaigns in the date range.

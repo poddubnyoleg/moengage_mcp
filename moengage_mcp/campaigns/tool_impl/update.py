@@ -17,7 +17,7 @@ from moengage_mcp.campaigns.tool_impl._builders import (
     build_email_content, build_push_content,
     build_email_basic_details, build_push_basic_details,
     build_scheduling_details, build_connector, build_segmentation, build_utm,
-    build_error_response,
+    build_error_response, sanitize_trigger_condition,
     any_param_set, EMAIL_CONTENT_PARAMS, PUSH_CONTENT_PARAMS,
     BASIC_DETAILS_PARAMS, SCHEDULING_PARAMS, UTM_PARAMS,
     SEGMENTATION_PARAMS, CONNECTOR_PARAMS,
@@ -509,6 +509,9 @@ def update_campaign(
 
     # --- Direct dict passthrough params ---
     if trigger_condition is not None:
+        trigger_condition, _trig_err = sanitize_trigger_condition(trigger_condition)
+        if _trig_err:
+            return {"success": False, "error": _trig_err}
         payload["trigger_condition"] = trigger_condition
     if delivery_controls is not None:
         payload["delivery_controls"] = delivery_controls

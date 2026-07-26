@@ -583,6 +583,53 @@ SEGMENTATION_PARAMS = {"is_all_user_campaign", "custom_segment_id"}
 
 CONNECTOR_PARAMS = {"connector_type", "connector_name"}
 
+# Rejected by the create API for trigger_delay_type "ASAP" (400 "not valid for
+# ASAP triggered campaigns") — yet readbacks of live ASAP campaigns include all
+# four, because the server adds them. Copying an exemplar therefore fails.
+_ASAP_REJECTED_TRIGGER_FIELDS = (
+    "trigger_delay_value",
+    "trigger_relation",
+    "trigger_attr",
+    "trigger_delay_granularity",
+)
+
+
+def sanitize_trigger_condition(trigger_condition: dict) -> tuple:
+    """Validate and normalize trigger_condition. Returns (dict, error | None).
+
+    Guards learned live (2026-07-26):
+    - secondary_included_filters carrying an "executed": false action filter is
+      REFUSED: MoEngage has no cancel-on-action condition — the block is an
+      AND-gate of required follow-up actions and the executed flag is inert, so
+      the campaign would target the exact complement of the intent.
+    - An empty secondary_included_filters block 400s ("Secondary Trigger
+      Condition validator is failing") — the server writes it itself; stripped.
+    - ASAP triggers reject the delay-shaped fields present in readbacks — stripped.
+    """
+    tc = dict(trigger_condition)
+    sec = tc.get("secondary_included_filters")
+    if sec is not None:
+        filters = (sec or {}).get("filters") or []
+        if any(f.get("executed") is False for f in filters if isinstance(f, dict)):
+            return tc, (
+                "Refused: secondary_included_filters contains an 'executed': false "
+                "action filter. MoEngage has NO cancel-on-action condition — "
+                "secondary trigger events are REQUIRED follow-up actions (an "
+                "AND-gate: the user must ALSO do them within the delay to be "
+                "eligible) and the 'executed' flag is inert, so this campaign "
+                "would send to exactly the users who DID perform the action. "
+                "To express 'send only if the user has NOT done X by then', emit "
+                "a backend scheduler event for users still in the target state "
+                "and trigger on it with no secondary block, or use a MoEngage "
+                "Flow (dashboard-only, no API)."
+            )
+        if not filters:
+            tc.pop("secondary_included_filters", None)
+    if tc.get("trigger_delay_type") == "ASAP":
+        for key in _ASAP_REJECTED_TRIGGER_FIELDS:
+            tc.pop(key, None)
+    return tc, None
+
 
 def any_param_set(params: dict, param_names: set) -> bool:
     """Return True if any param in param_names has a non-None value in params."""

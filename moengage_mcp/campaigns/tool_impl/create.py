@@ -10,7 +10,7 @@ from moengage_mcp.campaigns.tool_impl._builders import (
     build_email_content, build_push_content,
     build_email_basic_details, build_push_basic_details,
     build_scheduling_details, build_connector, build_segmentation, build_utm,
-    build_error_response,
+    build_error_response, sanitize_trigger_condition,
     any_param_set, EMAIL_CONTENT_PARAMS, PUSH_CONTENT_PARAMS,
     BASIC_DETAILS_PARAMS, SCHEDULING_PARAMS, UTM_PARAMS,
     SEGMENTATION_PARAMS, CONNECTOR_PARAMS,
@@ -457,6 +457,9 @@ def create_campaign(
     if _connector is not None:
         payload["connector"] = _connector
     if trigger_condition is not None:
+        trigger_condition, _trig_err = sanitize_trigger_condition(trigger_condition)
+        if _trig_err:
+            return {"success": False, "error": _trig_err}
         # An empty intelligent_delay_optimization alongside a plain DELAY trigger flips
         # MoEngage's validator into demanding the INTELLIGENT_DELAY-only min/max fields
         # (verified live). Strip it unless the trigger actually uses INTELLIGENT_DELAY.

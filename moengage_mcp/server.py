@@ -19,8 +19,13 @@ from fastmcp import FastMCP
 
 mcp = FastMCP(
     name="MoEngage MCP",
-    instructions="Campaign and email-template tools for the MoEngage marketing platform",
-    version="0.4.2",
+    instructions=(
+        "Campaign and email-template tools for the MoEngage marketing platform. "
+        "Covers campaigns (create/update/status/search/stats), custom segments, "
+        "and email templates. MoEngage Flows have NO public API — no tool here "
+        "can read or write a Flow; that surface is dashboard-only."
+    ),
+    version="0.5.2",
 )
 
 # ── Content: Email Templates ──────────────────────────────────────────────────
