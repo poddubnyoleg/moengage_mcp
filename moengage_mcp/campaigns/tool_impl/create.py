@@ -456,22 +456,13 @@ def create_campaign(
         payload["segmentation_details"] = _seg
     if _connector is not None:
         payload["connector"] = _connector
+    _trig_warnings: list = []
     if trigger_condition is not None:
-        trigger_condition, _trig_err = sanitize_trigger_condition(trigger_condition)
+        trigger_condition, _trig_err, _trig_warnings = sanitize_trigger_condition(
+            trigger_condition
+        )
         if _trig_err:
             return {"success": False, "error": _trig_err}
-        # An empty intelligent_delay_optimization alongside a plain DELAY trigger flips
-        # MoEngage's validator into demanding the INTELLIGENT_DELAY-only min/max fields
-        # (verified live). Strip it unless the trigger actually uses INTELLIGENT_DELAY.
-        if (
-            not trigger_condition.get("intelligent_delay_optimization")
-            and trigger_condition.get("trigger_delay_type") != "INTELLIGENT_DELAY"
-            and "intelligent_delay_optimization" in trigger_condition
-        ):
-            trigger_condition = {
-                k: v for k, v in trigger_condition.items()
-                if k != "intelligent_delay_optimization"
-            }
         payload["trigger_condition"] = trigger_condition
     if delivery_controls is not None:
         payload["delivery_controls"] = delivery_controls
@@ -508,6 +499,8 @@ def create_campaign(
     # --- Success response ---
     campaign_id = _extract_campaign_id(result)
     response: dict = {"success": True, "campaign_id": campaign_id}
+    if _trig_warnings:
+        response["trigger_warnings"] = _trig_warnings
     if campaign_id:
         response["dashboard_url"] = f"{_api.dashboard_base_url}/campaigns/{campaign_id}"
     else:

@@ -281,12 +281,13 @@ def register(mcp) -> None:
             "trigger_delay_granularity": "MINUTES"|"HOURS"|"DAYS", "trigger_relation":
             "AFTER", "trigger_attr": "If Action"}.
             ASAP recipe (validated live 2026-07-26): {"included_filters": {...},
-            "trigger_delay_type": "ASAP", "intelligent_delay_optimization": {}} —
-            trigger_delay_value / trigger_relation / trigger_attr /
-            trigger_delay_granularity are REJECTED for ASAP even though readbacks
-            of live ASAP campaigns show them (server-added); they are auto-stripped
-            here as a guard, as is an EMPTY secondary_included_filters block (also
-            a 400).
+            "trigger_delay_type": "ASAP"} — nothing else. trigger_delay_value /
+            trigger_relation / trigger_attr / trigger_delay_granularity are
+            REJECTED for ASAP even though readbacks of live ASAP campaigns show
+            them (server-added); they are auto-stripped here as a guard (a
+            trigger_warnings key on the success response lists what was
+            stripped), as are an EMPTY secondary_included_filters block (also a
+            400) and an empty intelligent_delay_optimization.
             🚨 There is NO cancel-on-action condition. "secondary_included_filters"
             is an AND-gate of REQUIRED follow-up actions: the user must ALSO perform
             them within the delay window to receive the send (dashboard wording:
@@ -584,6 +585,7 @@ def register(mcp) -> None:
         page: int = 1,
         limit: int = 10,
         include_child_campaigns: bool = False,
+        include_archive_campaigns: bool = False,
     ) -> dict:
         """Get detailed campaign metadata including reachability_details for scheduled campaigns.
 
@@ -596,6 +598,8 @@ def register(mcp) -> None:
         Supported channels: EMAIL, PUSH, SMS, WHATSAPP, FACEBOOK, GOOGLE ADS, CONNECTORS
         Supported delivery_type: ONE_TIME, PERIODIC, EVENT_TRIGGERED, BUSINESS_TRIGGERED
         Supported status: SCHEDULED, ACTIVE, PAUSED, SENT, STOPPED, RETIRED, ARCHIVED
+            (⚠ the ARCHIVED value is unverified for this endpoint — its sibling
+            search endpoint 400s on it, verified live 2026-07-26)
 
         created_date_from and created_date_to must both be provided together (ISO 8601 dates).
         include_child_campaigns: Include child campaigns (flow nodes and periodic children).
@@ -604,6 +608,10 @@ def register(mcp) -> None:
 
         When campaign_id is provided and no campaign is found:
         {success: false, error: "Campaign not found", campaign_id: "<id>"}
+        ⚠ "Campaign not found" may mean ARCHIVED, not deleted — archived
+        campaigns are invisible by default (they also retain their pre-archive
+        campaign_status; there is no "Archived" value). Before concluding a
+        campaign is gone, retry with include_archive_campaigns=true.
 
         Rate limit: 5/min, 25/hr, 100/day.
 
@@ -641,6 +649,7 @@ def register(mcp) -> None:
             page=page,
             limit=limit,
             include_child_campaigns=include_child_campaigns,
+            include_archive_campaigns=include_archive_campaigns,
         )
 
     @mcp.tool()

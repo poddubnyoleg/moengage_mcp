@@ -52,7 +52,10 @@ def get_child_executions(
         "page": 1,
         "limit": 1,
         "include_child_campaigns": False,
-        "include_archive_campaigns": False,
+        # True so version resolution still works for ARCHIVED parents — archived
+        # campaigns are invisible to meta lookups otherwise and the resolution
+        # would silently fall back to the (possibly stale) original ID.
+        "include_archive_campaigns": True,
         "campaign_fields": {"id": parent_campaign_id},
     }
     meta_result = _api.get_meta(meta_payload)

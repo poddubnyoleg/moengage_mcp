@@ -508,8 +508,11 @@ def update_campaign(
             payload["utm_params"] = _utm
 
     # --- Direct dict passthrough params ---
+    _trig_warnings: list = []
     if trigger_condition is not None:
-        trigger_condition, _trig_err = sanitize_trigger_condition(trigger_condition)
+        trigger_condition, _trig_err, _trig_warnings = sanitize_trigger_condition(
+            trigger_condition
+        )
         if _trig_err:
             return {"success": False, "error": _trig_err}
         payload["trigger_condition"] = trigger_condition
@@ -577,6 +580,8 @@ def update_campaign(
         "campaign_id": campaign_id,
         "dashboard_url": f"{_api.dashboard_base_url}/campaigns/{campaign_id}",
     }
+    if _trig_warnings:
+        response["trigger_warnings"] = _trig_warnings
 
     # EVENT_TRIGGERED content changes take up to 30 minutes to propagate
     if delivery_upper == "EVENT_TRIGGERED" and _content_changed:

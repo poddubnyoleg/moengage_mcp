@@ -184,14 +184,22 @@ def get_campaign_stats(
     }
     if _has_countless_goal_stats(response["data"]):
         response["hint"] = (
-            "conversion_goal_stats contains goals with names but no counts. This is "
-            "an attribution-mode artifact, NOT zero conversions — some "
-            "attribution_type/metric_type combinations (e.g. TOTAL_CONVERSIONS + "
-            "UNIQUE) omit the numbers. Re-query with another combination "
-            "(CLICK_THROUGH + TOTAL is known to populate them; its CVR denominator "
-            "is clicks, not sends)."
+            "At least one conversion_goal_stats entry in this response carries a "
+            "goal name with no numeric fields. That MAY be an attribution-mode "
+            "artifact rather than zero conversions — some attribution_type/"
+            "metric_type combinations (observed live: TOTAL_CONVERSIONS + UNIQUE) "
+            "omit the numbers entirely. Before concluding a campaign converted "
+            "nobody, re-query with another combination (CLICK_THROUGH + TOTAL is "
+            "known to populate them; note its CVR denominator is clicks, not "
+            "sends)."
         )
     return response
+
+
+# Numeric fields a populated goal entry may carry (per API docs: conversions,
+# cvr, uplift, revenue, ARPU; observed live: total, unique). Compared
+# case-insensitively — an entry with none of them is name-only.
+_GOAL_COUNT_FIELDS = {"total", "unique", "conversions", "cvr", "revenue", "uplift", "arpu"}
 
 
 def _has_countless_goal_stats(node) -> bool:
@@ -200,8 +208,8 @@ def _has_countless_goal_stats(node) -> bool:
         for key, val in node.items():
             if key == "conversion_goal_stats" and isinstance(val, list):
                 for goal in val:
-                    if isinstance(goal, dict) and goal and not (
-                        {"total", "unique", "conversions", "cvr", "revenue"} & set(goal)
+                    if isinstance(goal, dict) and goal and not any(
+                        str(k).lower() in _GOAL_COUNT_FIELDS for k in goal
                     ):
                         return True
             elif _has_countless_goal_stats(val):

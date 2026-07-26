@@ -594,26 +594,64 @@ _ASAP_REJECTED_TRIGGER_FIELDS = (
 )
 
 
+def _iter_filter_nodes(node):
+    """Yield every dict node in a MoEngage filter tree.
+
+    Trees (segmentation/trigger included_filters, secondary_included_filters)
+    nest groups arbitrarily deep: group nodes carry a "filters" list, leaves
+    carry the actual condition. Tolerates malformed shapes (lists at any
+    level, non-list "filters" values) without raising.
+    """
+    if isinstance(node, dict):
+        yield node
+        children = node.get("filters")
+        if isinstance(children, list):
+            for child in children:
+                yield from _iter_filter_nodes(child)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_filter_nodes(item)
+
+
+def _filter_leaves(block):
+    """Yield leaf filter dicts — nodes with no "filters" key at all.
+
+    Group nodes carry "filters" (a malformed non-list value still marks the
+    node as a broken group, not a condition); real conditions never do.
+    """
+    for node in _iter_filter_nodes(block):
+        if "filters" not in node:
+            yield node
+
+
 def sanitize_trigger_condition(trigger_condition: dict) -> tuple:
-    """Validate and normalize trigger_condition. Returns (dict, error | None).
+    """Validate and normalize trigger_condition.
+
+    Returns (dict, error | None, warnings: list[str]).
 
     Guards learned live (2026-07-26):
-    - secondary_included_filters carrying an "executed": false action filter is
-      REFUSED: MoEngage has no cancel-on-action condition — the block is an
-      AND-gate of required follow-up actions and the executed flag is inert, so
-      the campaign would target the exact complement of the intent.
-    - An empty secondary_included_filters block 400s ("Secondary Trigger
-      Condition validator is failing") — the server writes it itself; stripped.
+    - secondary_included_filters carrying an "executed": false filter at ANY
+      nesting depth is REFUSED: MoEngage has no cancel-on-action condition —
+      the block is an AND-gate of required follow-up actions and the executed
+      flag is inert, so the campaign would target the exact complement of the
+      intent.
+    - A secondary_included_filters block with no leaf filters 400s ("Secondary
+      Trigger Condition validator is failing") — the server writes the empty
+      block itself; stripped.
     - ASAP triggers reject the delay-shaped fields present in readbacks — stripped.
+    - An empty intelligent_delay_optimization alongside a non-INTELLIGENT_DELAY
+      trigger flips the validator into demanding INTELLIGENT_DELAY-only fields —
+      stripped (shared by create and update).
     """
     tc = dict(trigger_condition)
+    warnings = []
     sec = tc.get("secondary_included_filters")
     if sec is not None:
-        filters = (sec or {}).get("filters") or []
-        if any(f.get("executed") is False for f in filters if isinstance(f, dict)):
+        leaves = list(_filter_leaves(sec))
+        if any(leaf.get("executed") is False for leaf in leaves):
             return tc, (
-                "Refused: secondary_included_filters contains an 'executed': false "
-                "action filter. MoEngage has NO cancel-on-action condition — "
+                "Refused: secondary_included_filters contains an 'executed': "
+                "false filter. MoEngage has NO cancel-on-action condition — "
                 "secondary trigger events are REQUIRED follow-up actions (an "
                 "AND-gate: the user must ALSO do them within the delay to be "
                 "eligible) and the 'executed' flag is inert, so this campaign "
@@ -621,14 +659,32 @@ def sanitize_trigger_condition(trigger_condition: dict) -> tuple:
                 "To express 'send only if the user has NOT done X by then', emit "
                 "a backend scheduler event for users still in the target state "
                 "and trigger on it with no secondary block, or use a MoEngage "
-                "Flow (dashboard-only, no API)."
-            )
-        if not filters:
+                "Flow (dashboard-only, no API — a Flow's wait-and-branch steps "
+                "are the only MoEngage surface with true exit conditions)."
+            ), warnings
+        if not leaves:
             tc.pop("secondary_included_filters", None)
     if tc.get("trigger_delay_type") == "ASAP":
-        for key in _ASAP_REJECTED_TRIGGER_FIELDS:
-            tc.pop(key, None)
-    return tc, None
+        stripped = [k for k in _ASAP_REJECTED_TRIGGER_FIELDS if tc.pop(k, None) is not None]
+        if stripped:
+            warnings.append(
+                "ASAP trigger: stripped fields the create API rejects for ASAP "
+                f"({', '.join(stripped)}; readbacks show them because the server "
+                "adds them). If you wanted a delayed send, use trigger_delay_type "
+                "DELAY instead — this campaign will fire immediately on trigger."
+            )
+    if (
+        "intelligent_delay_optimization" in tc
+        and not tc.get("intelligent_delay_optimization")
+        and tc.get("trigger_delay_type") != "INTELLIGENT_DELAY"
+    ):
+        tc = {k: v for k, v in tc.items() if k != "intelligent_delay_optimization"}
+        warnings.append(
+            "Stripped empty intelligent_delay_optimization: alongside a "
+            "non-INTELLIGENT_DELAY trigger it flips the validator into demanding "
+            "the INTELLIGENT_DELAY-only min/max fields."
+        )
+    return tc, None, warnings
 
 
 def any_param_set(params: dict, param_names: set) -> bool:

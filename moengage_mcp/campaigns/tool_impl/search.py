@@ -12,7 +12,10 @@ _VALID_DELIVERY_TYPES = {
     "BUSINESS_EVENT_TRIGGERED", "DEVICE_TRIGGERED",
     "LOCATION_TRIGGERED", "BROADCAST_LIVE_ACTIVITY",
 }
-_VALID_STATUSES = {"ACTIVE", "SCHEDULED", "PAUSED", "SENT", "STOPPED", "ARCHIVED"}
+# "ARCHIVED" is deliberately absent: the API 400s on it (verified live
+# 2026-07-26). Archived campaigns have no status value of their own — they are
+# reached only via include_archive_campaigns and keep their pre-archive status.
+_VALID_STATUSES = {"ACTIVE", "SCHEDULED", "PAUSED", "SENT", "STOPPED"}
 
 
 def _strip_html_content(obj):
@@ -203,7 +206,9 @@ def search_campaigns(
         channels: Filter by channel list e.g. ['EMAIL', 'PUSH', 'SMS'].
         delivery_type: Filter by delivery type. Valid values: ONE_TIME, PERIODIC, EVENT_TRIGGERED,
             BUSINESS_EVENT_TRIGGERED, DEVICE_TRIGGERED, LOCATION_TRIGGERED, BROADCAST_LIVE_ACTIVITY.
-        status: List of statuses. Valid values: ACTIVE, SCHEDULED, PAUSED, SENT, STOPPED, ARCHIVED.
+        status: List of statuses. Valid values: ACTIVE, SCHEDULED, PAUSED, SENT, STOPPED.
+            (ARCHIVED is rejected — archived campaigns are reached via
+            include_archive_campaigns and keep their pre-archive status.)
         created_by: Filter by creator email(s).
         created_date_from: ISO 8601 date — start of creation date range.
         created_date_to: ISO 8601 date — end of creation date range.
@@ -257,6 +262,17 @@ def search_campaigns(
     if status:
         status = [s.upper() for s in status]
         for st in status:
+            if st == "ARCHIVED":
+                return {
+                    "success": False,
+                    "error": (
+                        "status 'ARCHIVED' is not accepted by the MoEngage API "
+                        "(400, verified live). Archived campaigns have no status "
+                        "value — pass include_archive_campaigns=true to include "
+                        "them in results (they retain their last pre-archive "
+                        "status, e.g. 'Paused')."
+                    ),
+                }
             if st not in _VALID_STATUSES:
                 return {"success": False, "error": f"Invalid status: '{st}'. Valid: {', '.join(sorted(_VALID_STATUSES))}"}
     if limit < 1 or limit > 15:

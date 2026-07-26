@@ -24,11 +24,15 @@ def get_campaign_meta(
     page: int = 1,
     limit: int = 10,
     include_child_campaigns: bool = False,
+    include_archive_campaigns: bool = False,
 ) -> dict:
     """Get detailed campaign metadata including reachability_details for scheduled campaigns.
 
     When filtering by campaign_id and no campaign found, returns:
     {success: false, error: "Campaign not found", campaign_id: "<id>"}
+    ⚠ That may mean ARCHIVED, not deleted — archived campaigns are invisible
+    unless include_archive_campaigns=True (they retain their pre-archive
+    status); retry with it before treating the campaign as gone.
     Returns full campaign object(s) from MoEngage — no field curation.
 
     Args:
@@ -44,6 +48,8 @@ def get_campaign_meta(
         page: Page number (1-indexed).
         limit: Results per page (capped at 15).
         include_child_campaigns: Include child campaigns (flow nodes and periodic children).
+        include_archive_campaigns: Include archived campaigns (default False —
+            archived campaigns are otherwise invisible, incl. to campaign_id lookup).
             Use flow_id, flow_name, or parent_campaign_id in the response to identify relationships.
             Parent campaigns include total_child_campaigns (periodic only).
 
@@ -134,6 +140,7 @@ def get_campaign_meta(
         "page": page,
         "limit": safe_limit,
         "include_child_campaigns": include_child_campaigns,
+        "include_archive_campaigns": include_archive_campaigns,
     }
     if campaign_fields:
         payload["campaign_fields"] = campaign_fields
