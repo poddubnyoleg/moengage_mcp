@@ -303,6 +303,31 @@ def update_campaign(
         # the explicit-params path when the stored campaign can't be fetched
         # or merged (e.g. multi-locale content).
         _stored = _fetch_stored_campaign(campaign_id)
+        if _stored and _stored.get("flow_id"):
+            # Flow push steps are ONE_TIME campaigns the API refuses to update
+            # once the flow is live ("Updation of only one time scheduled
+            # campaign is allowed", verified live 2026-08-10). Refuse pre-flight
+            # with the working alternative instead of burning the call.
+            return {
+                "success": False,
+                "error": (
+                    "This campaign is a Flow push step (flow_id "
+                    f"{_stored.get('flow_id')}, flow \"{_stored.get('flow_name', '?')}\") — "
+                    "flow steps are not updatable via the API once the flow is "
+                    "live (this guard fires on any flow membership; a step of a "
+                    "never-published flow may still accept a full "
+                    "campaign_content override, which bypasses this pre-flight). "
+                    "Working alternative for content/locale changes on a live "
+                    "flow step: create a paused donor campaign carrying the "
+                    "desired campaign_content (create_campaign with a far-future "
+                    "start_time + create_paused), then use the flow editor's "
+                    "'Import data from another campaign' on the step and "
+                    "republish. Note the campaigns API cannot read flow-step "
+                    "locales back — verify in the composer or via delivery "
+                    "locale codes."
+                ),
+                "campaign_id": campaign_id,
+            }
         if _stored and is_multi_locale_push(_stored):
             # Flat params build a single-locale content block; the API would
             # replace the whole sub-object and silently destroy every other
@@ -558,6 +583,17 @@ def update_campaign(
                 "the pre-start Scheduled window. To retarget a live campaign: "
                 "dashboard Campaign Versioning (no API surface), or stop it and "
                 "create a duplicate with the new targeting."
+            )
+        elif "only one time scheduled campaign" in _api_msg:
+            # Flow push steps and past-start ONE_TIME campaigns both die here.
+            err["hint"] = (
+                "ONE_TIME campaigns are updatable only in the pre-start Scheduled "
+                "window — and every Flow push step IS a ONE_TIME campaign, so live "
+                "flow steps are never API-updatable. For flow-step content/locale "
+                "changes: create a paused donor campaign with the desired "
+                "campaign_content, then use the flow editor's 'Import data from "
+                "another campaign' on the step and republish (verified working "
+                "2026-08-10)."
             )
         elif "rich_media_value" in _api_msg:
             # MoEngage's create endpoint stores ios rich_media_type="Image"

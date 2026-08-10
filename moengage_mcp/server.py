@@ -25,7 +25,7 @@ mcp = FastMCP(
         "and email templates. MoEngage Flows have NO public API — no tool here "
         "can read or write a Flow; that surface is dashboard-only."
     ),
-    version="0.5.3",
+    version="0.5.4",
 )
 
 # ── Content: Email Templates ──────────────────────────────────────────────────

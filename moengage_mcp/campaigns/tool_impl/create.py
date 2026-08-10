@@ -11,9 +11,11 @@ from moengage_mcp.campaigns.tool_impl._builders import (
     build_email_basic_details, build_push_basic_details,
     build_scheduling_details, build_connector, build_segmentation, build_utm,
     build_error_response, sanitize_trigger_condition,
+    sanitize_push_content_rich_media,
     any_param_set, EMAIL_CONTENT_PARAMS, PUSH_CONTENT_PARAMS,
     BASIC_DETAILS_PARAMS, SCHEDULING_PARAMS, UTM_PARAMS,
     SEGMENTATION_PARAMS, CONNECTOR_PARAMS,
+    _VALID_SCHEDULING_DELIVERY_TYPES,
 )
 
 
@@ -36,6 +38,15 @@ _VALID_CHANNELS = {"PUSH", "EMAIL"}
 _TRIGGERED_DELIVERY_TYPES = {
     "EVENT_TRIGGERED", "BUSINESS_EVENT_TRIGGERED", "DEVICE_TRIGGERED", "LOCATION_TRIGGERED",
 }
+
+# PERIODIC PUSH demands the same two blocks (verified live 2026-08-10: omitting
+# either 400s "value is required but value is passed empty") PLUS
+# campaign_throttle_rpm, which lives INSIDE delivery_controls — passing it in
+# scheduling_details 400s "['campaign_throttle_rpm'] are not expected in this
+# request", omitting it 400s "campaign_throttle_rpm is mandatory field for this
+# campaign type". EMAIL PERIODIC is unverified and keeps the old behavior.
+_REQUIRES_PUSH_ADVANCED = _TRIGGERED_DELIVERY_TYPES | {"PERIODIC"}
+_DEFAULT_CAMPAIGN_THROTTLE_RPM = 100000
 
 # Delivery types MoEngage allows to PAUSE (see change_status.py). ONE_TIME has no
 # resumable hold (STOP is terminal), and business-event/broadcast support neither —
@@ -310,6 +321,12 @@ def create_campaign(
     else:
         _content = {}
 
+    # Defuse the create-side rich_media landmine on any PUSH content shape
+    # (flat-built, plain override, or locale-keyed override).
+    _content_warnings: list = []
+    if channel_upper == "PUSH":
+        _content, _content_warnings = sanitize_push_content_rich_media(_content)
+
     # --- Build basic_details ---
     if basic_details is not None:
         _basic = dict(basic_details)
@@ -341,6 +358,17 @@ def create_campaign(
     elif channel_upper == "PUSH" and campaign_content is not None:
         # campaign_content override provided — still need basic_details with name + platforms
         _platforms_upper = [p.strip().upper() for p in platforms] if platforms else []
+        if not _platforms_upper:
+            # No flat platforms with a content override — derive from the
+            # content block's own platform keys, else the payload would carry
+            # neither platforms nor platform_specific_details and 400.
+            _platforms_upper = _derive_platforms_from_content(_content)
+            if _platforms_upper:
+                _content_warnings.append(
+                    "Derived platforms "
+                    f"{_platforms_upper} from the campaign_content override — "
+                    "pass the flat platforms param to control this explicitly."
+                )
         _basic = {"name": campaign_name}
         if _platforms_upper:
             _basic["platforms"] = _platforms_upper
@@ -356,6 +384,50 @@ def create_campaign(
             _basic["broadcast_live_activity_id"] = broadcast_live_activity_id
         if geofences is not None:
             _basic["geofences"] = geofences
+        # The server requires basic_details.platform_specific_details.ios to carry
+        # one of the three device-eligibility booleans (400 "At least one option
+        # must be selected …", verified live 2026-08-10) — and on this path the
+        # flat ios_* params would otherwise be silently dropped, because the
+        # push-content builder that normally emits platform_specific_details
+        # never ran. Fold the flat params in using the same priority chain as
+        # build_push_content (the three flags are mutually exclusive); default
+        # iOS to all-eligible (the setting every observed live campaign uses)
+        # when none is given.
+        _psd = {}
+        if "ANDROID" in _platforms_upper:
+            _psd["android"] = {
+                "push_amp_plus_enabled": bool(android_push_amp_plus_enabled),
+            }
+        if "IOS" in _platforms_upper:
+            if ios_exclude_provisional:
+                _psd["ios"] = {
+                    "send_to_all_eligible_device": False,
+                    "exclude_provisional_push_devices": True,
+                    "send_to_only_provisional_push_enabled_devices": False,
+                }
+            elif ios_send_to_only_provisional:
+                _psd["ios"] = {
+                    "send_to_all_eligible_device": False,
+                    "exclude_provisional_push_devices": False,
+                    "send_to_only_provisional_push_enabled_devices": True,
+                }
+            else:
+                if ios_send_to_all_eligible_device is None:
+                    _content_warnings.append(
+                        "Defaulted ios platform_specific_details to "
+                        "send_to_all_eligible_device=true — the create schema requires "
+                        "one of the three iOS eligibility options and none was given."
+                    )
+                _psd["ios"] = {
+                    "send_to_all_eligible_device": (
+                        ios_send_to_all_eligible_device
+                        if ios_send_to_all_eligible_device is not None else True
+                    ),
+                    "exclude_provisional_push_devices": False,
+                    "send_to_only_provisional_push_enabled_devices": False,
+                }
+        if _psd:
+            _basic["platform_specific_details"] = _psd
     else:
         _basic = {"name": campaign_name}
 
@@ -390,6 +462,7 @@ def create_campaign(
             return {"success": False, "error": "web_redirect_url is required when targeting WEB platform"}
 
     # --- Build scheduling_details ---
+    _create_warnings: list = []
     if scheduling_details is not None:
         _sched = dict(scheduling_details)
         if scheduling_delivery_type is not None:
@@ -407,6 +480,69 @@ def create_campaign(
         )
         if _sched_err:
             return {"success": False, "error": _sched_err}
+
+    # CREATE rejects user_timezone_details inside scheduling_details on the
+    # verified path (400 "Extra key passed in schema", live 2026-08-10 on a
+    # PERIODIC AT_FIXED_TIME PUSH create) even though readbacks show the server
+    # storing it there. Scope the strip to non-user-timezone scheduling: for
+    # SEND_IN_USER_TIMEZONE the block is the delivery type's own configuration
+    # and stripping it would gut the caller's intent.
+    _sched_dt_raw = str(_sched.get("delivery_type") or "")
+    if "user_timezone_details" in _sched and _sched_dt_raw.upper() != "SEND_IN_USER_TIMEZONE":
+        _sched = {k: v for k, v in _sched.items() if k != "user_timezone_details"}
+        _create_warnings.append(
+            "Stripped user_timezone_details from scheduling_details — the create "
+            "endpoint rejects it there for this scheduling type ('Extra key "
+            "passed in schema'); the server applies its own default. Timezone "
+            "behavior is editable post-create."
+        )
+
+    # campaign_throttle_rpm belongs in delivery_controls, not scheduling_details
+    # (verified live on PERIODIC PUSH: rejected in scheduling, mandatory in
+    # delivery_controls). Relocate ONLY on that verified path — elsewhere leave
+    # the misplaced key alone so the server rejects it loudly rather than the
+    # tool silently deleting a throttle the caller asked for.
+    _relocated_throttle = None
+    if "campaign_throttle_rpm" in _sched and delivery_type_upper == "PERIODIC" \
+            and channel_upper == "PUSH":
+        _sched = dict(_sched)
+        _relocated_throttle = _sched.pop("campaign_throttle_rpm")
+        _create_warnings.append(
+            "Moved campaign_throttle_rpm from scheduling_details into "
+            "delivery_controls — that is where the create schema expects it."
+        )
+
+    # PERIODIC PUSH hard requirements the server only reveals one 400 at a time
+    # (verified live 2026-08-10): scheduling delivery_type from a fixed enum,
+    # and periodic_details.sending_frequency. EMAIL PERIODIC is unverified —
+    # let the server decide there rather than hard-blocking locally.
+    if delivery_type_upper == "PERIODIC" and channel_upper == "PUSH":
+        _sched_dt = _sched_dt_raw.strip().upper()
+        if _sched_dt not in _VALID_SCHEDULING_DELIVERY_TYPES:
+            return {
+                "success": False,
+                "error": (
+                    "PERIODIC campaigns require scheduling_details.delivery_type "
+                    f"(got: {_sched.get('delivery_type')!r}). Allowed values: "
+                    f"{', '.join(sorted(_VALID_SCHEDULING_DELIVERY_TYPES))}. "
+                    "Use AT_FIXED_TIME with start_time for a fixed schedule."
+                ),
+            }
+        # Normalize to the canonical uppercase form — a lowercase value passes
+        # the comparison above but the server enum is uppercase.
+        _sched = dict(_sched)
+        _sched["delivery_type"] = _sched_dt
+        _periodic = _sched.get("periodic_details") or {}
+        if not isinstance(_periodic, dict) or not _periodic.get("sending_frequency"):
+            return {
+                "success": False,
+                "error": (
+                    "PERIODIC campaigns require scheduling_details.periodic_details."
+                    "sending_frequency (e.g. 'DAILY') alongside repeat_frequency — "
+                    "the server 400s 'sending_frequency is required for periodic "
+                    "campaigns' without it."
+                ),
+            }
 
     # --- Build segmentation ---
     if segmentation_details is not None:
@@ -465,9 +601,24 @@ def create_campaign(
             return {"success": False, "error": _trig_err}
         payload["trigger_condition"] = trigger_condition
     if delivery_controls is not None:
-        payload["delivery_controls"] = delivery_controls
+        payload["delivery_controls"] = dict(delivery_controls)
     elif delivery_type_upper in _TRIGGERED_DELIVERY_TYPES:
         payload["delivery_controls"] = dict(_DEFAULT_DELIVERY_CONTROLS)
+    elif delivery_type_upper == "PERIODIC" and channel_upper == "PUSH":
+        # PERIODIC PUSH requires the block (verified live 2026-08-10); EMAIL
+        # PERIODIC is left as-is — unverified, and the default block carries
+        # push-flavored keys.
+        payload["delivery_controls"] = dict(_DEFAULT_DELIVERY_CONTROLS)
+    # PERIODIC PUSH additionally requires campaign_throttle_rpm inside
+    # delivery_controls (mandatory there, rejected in scheduling_details —
+    # verified live 2026-08-10).
+    if delivery_type_upper == "PERIODIC" and channel_upper == "PUSH" \
+            and "delivery_controls" in payload \
+            and "campaign_throttle_rpm" not in payload["delivery_controls"]:
+        payload["delivery_controls"]["campaign_throttle_rpm"] = (
+            _relocated_throttle if _relocated_throttle is not None
+            else _DEFAULT_CAMPAIGN_THROTTLE_RPM
+        )
     if conversion_goal_details is not None:
         payload["conversion_goal_details"] = conversion_goal_details
     if control_group_details is not None:
@@ -476,7 +627,7 @@ def create_campaign(
         payload["utm_params"] = _utm
     if advanced is not None and channel_upper == "PUSH":
         payload["advanced"] = advanced
-    elif channel_upper == "PUSH" and delivery_type_upper in _TRIGGERED_DELIVERY_TYPES:
+    elif channel_upper == "PUSH" and delivery_type_upper in _REQUIRES_PUSH_ADVANCED:
         payload["advanced"] = copy.deepcopy(_DEFAULT_PUSH_ADVANCED)
     if campaign_audience_limit is not None and channel_upper == "EMAIL":
         payload["campaign_audience_limit"] = campaign_audience_limit
@@ -494,6 +645,11 @@ def create_campaign(
                 "Tags are a closed catalog with no enumeration API — reuse tags from "
                 "existing campaigns (search_campaigns) instead of inventing new ones."
             )
+        # Surface payload mutations on failure too — when debugging a 400 the
+        # caller must know what the tool changed under them.
+        _fail_warnings = _create_warnings + _content_warnings
+        if _fail_warnings:
+            error_resp["create_warnings"] = _fail_warnings
         return error_resp
 
     # --- Success response ---
@@ -501,6 +657,9 @@ def create_campaign(
     response: dict = {"success": True, "campaign_id": campaign_id}
     if _trig_warnings:
         response["trigger_warnings"] = _trig_warnings
+    _all_create_warnings = _create_warnings + _content_warnings
+    if _all_create_warnings:
+        response["create_warnings"] = _all_create_warnings
     if campaign_id:
         response["dashboard_url"] = f"{_api.dashboard_base_url}/campaigns/{campaign_id}"
     else:
@@ -540,6 +699,35 @@ def create_campaign(
             response["pause_error"] = "no campaign id in create response — pause skipped"
 
     return response
+
+
+def _derive_platforms_from_content(content) -> list:
+    """Collect platform keys (ANDROID/IOS/WEB) from a push campaign_content dict.
+
+    Handles the full campaign_content wrapper ({"content": {...}}), plain
+    ({"push": {platform: ...}}) and locale-keyed ({"<Locale>": {"push":
+    {platform: ...}}}) shapes. Returns uppercased platform names in a stable
+    order, or [] when nothing recognizable is found.
+    """
+    known = ("android", "ios", "web")
+    if not isinstance(content, dict):
+        return []
+    target = content.get("content") if isinstance(content.get("content"), dict) else content
+    found = []
+
+    def _collect(push_block):
+        if isinstance(push_block, dict):
+            for platform in known:
+                if platform in push_block and platform.upper() not in found:
+                    found.append(platform.upper())
+
+    if isinstance(target.get("push"), dict):
+        _collect(target["push"])
+    else:
+        for locale_block in target.values():
+            if isinstance(locale_block, dict):
+                _collect(locale_block.get("push"))
+    return found
 
 
 def _extract_campaign_id(result: dict) -> str:

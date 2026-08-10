@@ -400,6 +400,67 @@ def build_scheduling_details(
 
 
 # ---------------------------------------------------------------------------
+# Push content sanitizer (create-path rich_media landmine)
+# ---------------------------------------------------------------------------
+
+def sanitize_push_content_rich_media(content) -> tuple:
+    """Strip valueless rich_media_type from push content blocks.
+
+    MoEngage's CREATE endpoint rejects a basic_details carrying rich_media_type
+    without rich_media_value (400 "rich_media_value is mandatory when
+    rich_media_type is passed in locale: <name>", verified live 2026-08-10) —
+    yet the server itself re-adds rich_media_type="Image" to the stored
+    campaign afterwards, which is the same landmine the update merge path
+    defuses (_merge.py). Callers copying content from a live campaign readback
+    therefore always trip this; stripping is safe because the field carried no
+    value to lose.
+
+    Handles both content shapes: plain ({"push": {platform: {...}}}) and
+    locale-keyed ({"<Locale>": {"push": {platform: {...}}}}).
+
+    Returns (sanitized_content, warnings). Input is not mutated; non-dict
+    shapes pass through unchanged.
+    """
+    if not isinstance(content, dict):
+        return content, []
+
+    import copy as _copy
+    sanitized = _copy.deepcopy(content)
+    warnings = []
+
+    def _strip_in_push_block(push_block, label):
+        if not isinstance(push_block, dict):
+            return
+        for platform, pblock in push_block.items():
+            if not isinstance(pblock, dict):
+                continue
+            bd = pblock.get("basic_details")
+            if isinstance(bd, dict) and "rich_media_type" in bd and not bd.get("rich_media_value"):
+                bd.pop("rich_media_type", None)
+                warnings.append(
+                    f"Stripped valueless rich_media_type from {label}.{platform} — "
+                    "MoEngage rejects it on create without rich_media_value "
+                    "(the server re-adds its own default after creation)."
+                )
+
+    # A full campaign_content dict wraps the locale/platform map under "content"
+    # (alongside "locales" / "variation_details") — descend into it; a bare
+    # content map is handled as-is.
+    target = sanitized
+    if isinstance(sanitized.get("content"), dict):
+        target = sanitized["content"]
+
+    if isinstance(target.get("push"), dict):
+        _strip_in_push_block(target["push"], "push")
+    else:
+        for locale_key, locale_block in target.items():
+            if isinstance(locale_block, dict) and isinstance(locale_block.get("push"), dict):
+                _strip_in_push_block(locale_block["push"], locale_key)
+
+    return sanitized, warnings
+
+
+# ---------------------------------------------------------------------------
 # Connector builder
 # ---------------------------------------------------------------------------
 

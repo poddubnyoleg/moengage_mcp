@@ -337,6 +337,37 @@ def register(mcp) -> None:
         attributes (e.g. USER_ATTRIBUTE_UNIQUE_ID is NOT resolvable in campaign
         context even though the segments API accepts it).
 
+        PERIODIC requirements (validated live 2026-08-10 — the server reveals
+        these one 400 at a time; this tool now pre-validates or auto-supplies):
+        delivery_controls is REQUIRED and must carry campaign_throttle_rpm
+        (auto-supplied, default 100000 — it belongs there, NOT in
+        scheduling_details); a top-level advanced block is REQUIRED for PUSH
+        (auto-supplied); scheduling_details.delivery_type is REQUIRED from
+        {ASAP, AT_FIXED_TIME, SEND_IN_USER_TIMEZONE, SEND_IN_BTS} (note: NOT
+        "LATER"); periodic_details must carry sending_frequency (e.g. "DAILY")
+        alongside repeat_frequency. user_timezone_details is REJECTED inside
+        scheduling_details on create (auto-stripped with a warning; the server
+        applies its own default). For multi-locale push content passed via
+        campaign_content: content is keyed content.<Locale>.push.<platform>
+        with the English block keyed literally "default" (a member of the
+        locales array); locale keys must match the workspace's locale catalog
+        exactly — catalogs can carry surprising variants (e.g. duplicate names
+        distinguished only by a trailing underscore), so copy keys from a live
+        localized campaign readback rather than guessing from display names.
+        A basic_details.platform_specific_details
+        .ios eligibility option is REQUIRED when campaign_content is overridden —
+        flat ios_* eligibility params are folded in, defaulting to
+        send_to_all_eligible_device. Valueless ios rich_media_type is
+        auto-stripped (the create endpoint 400s on it; the server re-adds its
+        own default after creation). Auto-fixes are reported in a
+        create_warnings list on the success response.
+
+        Flow localization recipe: to localize a LIVE flow push step (which
+        update_campaign cannot touch), create a paused donor campaign here with
+        the multi-locale campaign_content and a far-future start_time, then use
+        the flow editor's "Import data from another campaign" on the step and
+        republish — verified working 2026-08-10.
+
         Rate limit: 5 campaigns/min, 25/hr, 100/day.
 
         Returns: {success: true, campaign_id, dashboard_url[, paused]} on success
@@ -547,6 +578,18 @@ def register(mcp) -> None:
         "Scheduled" for days while the campaign is actually live (the dashboard,
         which derives status at render time, shows Active). Do NOT diagnose
         triggered-campaign lifecycle from this field; verify in the dashboard.
+
+        ⚠ Flow push steps: their LOCALES are INVISIBLE here (verified live
+        2026-08-10) — a flow step with 8 locale tabs live in the flow editor
+        still returns campaign_content.locales: [] and default-only content.
+        Locale state on flow steps lives in the flow layer, not the campaign
+        document, so an empty locales array on a flow-node campaign proves
+        nothing either way. Verify flow-step localization in the flow editor or
+        via per-delivery locale codes in a data export, never from this API.
+        Also: flow-node campaigns may not match tag/status filter combinations
+        even with include_child_campaigns=true (observed live: tags+status
+        search returned zero for flow nodes that campaign_id lookup finds) —
+        prefer campaign_id or name lookups for flow nodes.
 
         Returns: {success: true, campaigns: [full_campaign_object], page, limit, has_more}
                  {success: false, error, status_code, api_response} on API error.
@@ -851,6 +894,16 @@ def register(mcp) -> None:
             "['<field>'] are not expected in this request". Audience is editable only
             in the pre-start Scheduled window. To retarget a live campaign: dashboard
             Campaign Versioning (no API surface), or stop it and create a duplicate.
+          - ⚠ FLOW PUSH STEPS are never updatable once the flow is live (verified
+            live 2026-08-10): they are ONE_TIME campaigns, and the API rejects any
+            update past start_time with 400 "Updation of only one time scheduled
+            campaign is allowed". The fetch-merge path refuses pre-flight when the
+            stored campaign carries a flow_id; campaign_content-override calls get
+            the server 400 with a hint. Working alternative for content/locale
+            changes on a flow step: create a paused donor campaign with the
+            desired campaign_content (far-future start_time + create_paused),
+            then use the flow editor's "Import data from another campaign" on the
+            step and republish.
 
         Validator behaviors (verified live — the API validates each provided
         sub-object wholesale, sequentially, not just the field you changed):
@@ -1635,6 +1688,15 @@ def register(mcp) -> None:
 
         Pagination: offset (0-indexed) + limit (max 10). Uses total_pages from
         the API (accurate, unlike heuristic in search/meta).
+
+        ⚠ LOCALE-BLIND (verified live 2026-08-10): the platform→locale nesting
+        always collapses to a single "all_locale" bucket — localized and
+        non-localized campaigns return the identical shape, with no per-locale
+        key ever present (not even "default"). This endpoint can NEVER answer
+        "did locale X deliver" — an all_locale-only response carries no
+        information about locale assignment. Per-locale delivery/click readouts
+        require the MoEngage data export's per-event locale field
+        (moe_locale_name) or the dashboard's campaign report locale view.
 
         Rate limit for this endpoint: 100 requests/minute (separate from the
         5/min limit on campaign create/update operations).
