@@ -50,10 +50,24 @@ _SCHEDULED_BLOCKED_SCHEDULING_FIELDS = {"delivery_type"}
 # Validation helper
 # ---------------------------------------------------------------------------
 
+def _scheduling_field_changes(
+    sched: dict, stored_scheduling: Optional[dict], field: str
+) -> bool:
+    """True when the payload actually changes `field` (fail-safe True when the
+    stored value is unknown). Presence alone is legal: the API requires
+    delivery_type on every scheduling update, so a Scheduled campaign is
+    unreschedulable unless the unchanged pass-through is allowed (verified
+    live 2026-08-11: pass-through PATCH returns 204)."""
+    if not isinstance(stored_scheduling, dict) or field not in stored_scheduling:
+        return True
+    return sched[field] != stored_scheduling[field]
+
+
 def _validate_update_restrictions(
     campaign_status: Optional[str],
     campaign_delivery_type_upper: str,
     payload: dict,
+    stored_scheduling: Optional[dict] = None,
 ) -> Optional[str]:
     """Return error string if the update should be rejected; None if allowed."""
     if not campaign_status:
@@ -80,20 +94,22 @@ def _validate_update_restrictions(
         sched = payload.get("scheduling_details")
         if isinstance(sched, dict):
             for blocked in _ACTIVE_BLOCKED_SCHEDULING_FIELDS:
-                if blocked in sched:
+                if blocked in sched and _scheduling_field_changes(sched, stored_scheduling, blocked):
                     return (
-                        f"Cannot update 'scheduling_details.{blocked}' for ACTIVE campaigns. "
-                        "Active campaigns cannot have their scheduling type or start time changed."
+                        f"Cannot change 'scheduling_details.{blocked}' for ACTIVE campaigns "
+                        "(unchanged pass-through is allowed; this request changes it, or the "
+                        "stored campaign could not be fetched to verify)."
                     )
 
     if status_upper == "SCHEDULED":
         sched = payload.get("scheduling_details")
         if isinstance(sched, dict):
             for blocked in _SCHEDULED_BLOCKED_SCHEDULING_FIELDS:
-                if blocked in sched:
+                if blocked in sched and _scheduling_field_changes(sched, stored_scheduling, blocked):
                     return (
-                        f"Cannot update 'scheduling_details.{blocked}' for SCHEDULED campaigns. "
-                        "Scheduled campaigns cannot have their scheduling type changed."
+                        f"Cannot change 'scheduling_details.{blocked}' for SCHEDULED campaigns "
+                        "(unchanged pass-through is allowed — the API requires the field; this "
+                        "request changes it, or the stored campaign could not be fetched to verify)."
                     )
 
     return None
@@ -282,6 +298,7 @@ def update_campaign(
     # --- campaign_content (PATCH: only if content params or override provided) ---
     _content_changed = False
     _basic_handled = False  # set when the push merge path emits basic_details itself
+    _stored = None  # fetched lazily; shared by the push merge path and the scheduling guard
     if campaign_content is not None:
         payload["campaign_content"] = campaign_content
         _content_changed = True
@@ -560,7 +577,14 @@ def update_campaign(
 
     # --- Pre-call status restriction validation ---
     delivery_upper = (campaign_delivery_type or "").upper()
-    error = _validate_update_restrictions(campaign_status, delivery_upper, payload)
+    # Blocked-scheduling-field checks compare against the stored campaign;
+    # fetch it (reusing the push-merge fetch) only when such a check can fire.
+    _stored_sched = None
+    if (campaign_status or "").upper() in ("ACTIVE", "SCHEDULED") \
+            and isinstance(payload.get("scheduling_details"), dict):
+        _stored = _stored or _fetch_stored_campaign(campaign_id)
+        _stored_sched = (_stored or {}).get("scheduling_details")
+    error = _validate_update_restrictions(campaign_status, delivery_upper, payload, _stored_sched)
     if error:
         return {"success": False, "error": error, "campaign_id": campaign_id}
 
