@@ -471,6 +471,13 @@ def create_campaign(
             _sched.setdefault("start_time", start_time)
         if end_time is not None:
             _sched.setdefault("expiry_time", end_time)
+        # SEND_IN_USER_TIMEZONE creates REQUIRE user_timezone_details INSIDE
+        # scheduling_details (400 "Field is required", live 2026-08-13); a
+        # caller passing a scheduling_details override plus the top-level
+        # param otherwise loses the block silently. The strip below still
+        # removes it for scheduling types that reject it.
+        if user_timezone_details is not None:
+            _sched.setdefault("user_timezone_details", user_timezone_details)
     else:
         _sched, _sched_err = build_scheduling_details(
             scheduling_delivery_type=scheduling_delivery_type,

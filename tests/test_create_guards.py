@@ -296,6 +296,37 @@ def test_user_timezone_details_kept_for_send_in_user_timezone(captured_create):
     assert sched["user_timezone_details"] == {"send_in_user_timezone": True}
 
 
+def test_top_level_user_timezone_details_merged_into_scheduling_override(captured_create):
+    # SEND_IN_USER_TIMEZONE requires the block INSIDE scheduling_details
+    # (server 400 "Field is required", live 2026-08-13); the top-level param
+    # must be merged into a scheduling_details dict override, not dropped.
+    kwargs = _periodic_kwargs()
+    kwargs["scheduling_details"]["delivery_type"] = "SEND_IN_USER_TIMEZONE"
+    kwargs["user_timezone_details"] = {
+        "send_in_user_timezone": True,
+        "send_if_user_timezone_has_passed": False,
+    }
+    result = create_mod.create_campaign(**kwargs)
+    assert result["success"] is True
+    sched = captured_create["payload"]["scheduling_details"]
+    assert sched["user_timezone_details"] == {
+        "send_in_user_timezone": True,
+        "send_if_user_timezone_has_passed": False,
+    }
+
+
+def test_top_level_user_timezone_details_still_stripped_for_fixed_time(captured_create):
+    # The merge must not resurrect the block for AT_FIXED_TIME creates, where
+    # the server rejects it ("Extra key passed in schema", live 2026-08-10).
+    kwargs = _periodic_kwargs()
+    kwargs["user_timezone_details"] = {"send_in_user_timezone": False}
+    result = create_mod.create_campaign(**kwargs)
+    assert result["success"] is True
+    sched = captured_create["payload"]["scheduling_details"]
+    assert "user_timezone_details" not in sched
+    assert any("Stripped user_timezone_details" in w for w in result.get("create_warnings", []))
+
+
 def test_platforms_derived_from_content_override(captured_create):
     kwargs = _periodic_kwargs(platforms=None)
     result = create_mod.create_campaign(**kwargs)

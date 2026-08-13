@@ -306,7 +306,16 @@ def register(mcp) -> None:
             Do NOT include an empty "intelligent_delay_optimization" with DELAY
             (auto-stripped as a guard); min/max_delay_* fields belong ONLY inside
             intelligent_delay_optimization for INTELLIGENT_DELAY triggers. Action
-            filters here have NO time-range field (that's segments-API-only).
+            filters here (inside trigger_condition) have NO time-range field.
+            ⚠ Do NOT generalize that to segmentation_details: campaign-level
+            AUDIENCE action filters fully support primary_time_range +
+            execution.count + action_attributes filters (verified live
+            2026-08-13 — the [Product] Claim All Push exemplar and a same-day
+            create both carry them). That enables received-count exclusions
+            directly on a campaign, e.g. "stop after N sends": exclude
+            NOTIFICATION_RECEIVED_MOE / NOTIFICATION_RECEIVED_IOS_MOE executed
+            >=N in the last M days with action-attribute moe_c_pid equal to the
+            campaign's own id (create -> update two-step, see update_campaign).
         delivery_controls: Delivery controls dict. Required by MoEngage for
             *_TRIGGERED types — a neutral default block is auto-supplied when omitted.
         conversion_goal_details: Conversion goal config dict.
@@ -345,9 +354,16 @@ def register(mcp) -> None:
         (auto-supplied); scheduling_details.delivery_type is REQUIRED from
         {ASAP, AT_FIXED_TIME, SEND_IN_USER_TIMEZONE, SEND_IN_BTS} (note: NOT
         "LATER"); periodic_details must carry sending_frequency (e.g. "DAILY")
-        alongside repeat_frequency. user_timezone_details is REJECTED inside
-        scheduling_details on create (auto-stripped with a warning; the server
-        applies its own default). For multi-locale push content passed via
+        alongside repeat_frequency. user_timezone_details placement is
+        delivery-type-ASYMMETRIC (verified live 2026-08-13): AT_FIXED_TIME
+        creates REJECT it inside scheduling_details (auto-stripped with a
+        warning; the server applies its own default), while SEND_IN_USER_TIMEZONE
+        creates REQUIRE it inside scheduling_details (400 "Field is required"
+        without it) — the top-level user_timezone_details param is merged into
+        a scheduling_details dict override via setdefault, so either placement
+        works. conversion_goal_details.attribution_window_in_hours is capped
+        at 36 by the create endpoint (400 above; dashboard-configured campaigns
+        can carry 72 — not reproducible via API). For multi-locale push content passed via
         campaign_content: content is keyed content.<Locale>.push.<platform>
         with the English block keyed literally "default" (a member of the
         locales array); locale keys must match the workspace's locale catalog
@@ -891,9 +907,25 @@ def register(mcp) -> None:
           - ⚠ PAUSED does NOT restore editability (verified live 2026-07-20): once a
             campaign has passed its start_time, the API rejects segmentation_details /
             trigger_condition / conversion_goal_details in ANY state with 400
-            "['<field>'] are not expected in this request". Audience is editable only
-            in the pre-start Scheduled window. To retarget a live campaign: dashboard
-            Campaign Versioning (no API surface), or stop it and create a duplicate.
+            "['<field>'] are not expected in this request".
+          - ⚠ Sharper rule (verified live 2026-08-13): the audience locks at the
+            FIRST RESUME, not at start_time — a create_paused campaign that was
+            resumed once and re-paused BEFORE its nominal start_time (zero runs)
+            already gets segmentation_details rejected. Editable states are
+            exactly: pre-start Scheduled, or created-paused-and-NEVER-resumed.
+            The never-resumed window is what makes self-referential audience
+            filters possible (e.g. a "stop after N sends" exclusion keyed on
+            moe_c_pid = the campaign's own id): create_paused -> update
+            segmentation_details -> resume, all before the first resume.
+            To retarget a campaign that has ever been resumed: dashboard
+            Campaign Versioning (no API surface), or create a replacement and
+            park the old one (rename + leave paused).
+          - Renaming a MULTI-LOCALE campaign via API needs a full basic_details
+            override (name + tags + platforms + platform_specific_details — the
+            flat campaign_name/platforms params alone 400 with "At least one
+            platform must be specified") AND the full multi-locale
+            campaign_content override (the fetch-merge path refuses flat-param
+            updates on multi-locale content).
           - ⚠ FLOW PUSH STEPS are never updatable once the flow is live (verified
             live 2026-08-10): they are ONE_TIME campaigns, and the API rejects any
             update past start_time with 400 "Updation of only one time scheduled
